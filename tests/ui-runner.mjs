@@ -13,5 +13,17 @@ const errors=[];page.on('pageerror',error=>errors.push(error.message));
 try{
   await page.goto(pathToFileURL(process.env.TOKENLENS_UI_FIXTURE||process.cwd()+'/output/playwright/ui-account.html').href);
   console.log(await roundPicker(page));console.log(await history(page));console.log(await account(page));
+  await page.locator('#cloudTab').click();
+  await page.locator('#cloudThread option[value="cloud-task"]').waitFor({state:'attached'});
+  await page.locator('#cloudThread').selectOption('cloud-task');
+  await page.locator('#cloudTurnRows tr[data-id=priced]').filter({hasText:'$1.2500'}).waitFor();
+  await page.locator('#cloudTurnRows tr[data-id=unknown]').filter({hasText:'暂无结算'}).waitFor();
+  await page.locator('#cloudMoreTurns').click();
+  await page.locator('#cloudTurnRows tr[data-id=older]').filter({hasText:'$0.0086'}).waitFor();
+  await page.evaluate(()=>{window.cloudDenied=true;});
+  await page.locator('#refresh').click();
+  await page.locator('#cloudBillingStatus').filter({hasText:'当前账号无法读取云端逐轮结算'}).waitFor();
+  await page.locator('#cloudTurnRows tr[data-id=older]').filter({hasText:'不可读'}).waitFor();
+  console.log('PASS: Default Cloud task picker, exact per-turn amounts, earlier history, and no amount after billing access is denied.');
   if(errors.length)throw new Error(errors.join('\n'));
 }finally{await browser.close();}

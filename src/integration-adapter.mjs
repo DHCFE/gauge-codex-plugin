@@ -28,7 +28,7 @@ const normalizeRequest = args => {
   return value;
 };
 
-export function createIntegration({ readAccount, readThread, readQuota, estimateCapacity, normalizeCycleUsage = accountUsageFromLedger, dataDir = pluginDataDir(), now = () => new Date(), quotaIdentity = () => null }) {
+export function createIntegration({ readAccount, readThread, readQuota, readPeriods, estimateCapacity, normalizeCycleUsage = accountUsageFromLedger, dataDir = pluginDataDir(), now = () => new Date(), quotaIdentity = () => null }) {
   let quotaPromise, quotaExpires = 0, quotaIdentityKey;
   async function quotaSnapshot() {
     const identity = quotaIdentity();
@@ -46,7 +46,7 @@ export function createIntegration({ readAccount, readThread, readQuota, estimate
     if (request.limitId) { request.billingPoolId = request.limitId; delete request.limitId; }
     if (request.poolId) { request.billingPoolId = request.poolId; delete request.poolId; }
     if (request.export) { request.exportFormat = request.export; delete request.export; }
-    request.timezone ||= 'Asia/Shanghai';
+    request.timezone ||= Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
     const raw = await readAccount(request);
     const total = raw.total || {};
     const cost = row => ({amountUsd:row.amount == null ? (row.pricedRequests ?? row.requestCount-row.unpricedRequests)>0 ? Number(row.observedUsd ?? row.knownUsd) : null : Number(row.amount),knownUsd:Number(row.knownUsd),costComplete:row.costComplete === true,
@@ -65,13 +65,13 @@ export function createIntegration({ readAccount, readThread, readQuota, estimate
     const selected = requestThread(args, extra);
     if (!selected) return null;
     const request = normalizeRequest(args);
-    const inventory = await account({threadId:selected.id});
+    const inventory = await account({threadId:selected.id,_identityThread:selected.id});
     const row = inventory.conversations?.find(row => (row.threadId || row.id) === selected.id);
     if (!row) throw new Error('没有找到所选对话的本地身份记录。');
     if (row.issues?.some(issue=>/conflicting-session|lineage-cycle/.test(issue))) throw new Error('对话身份或归属存在冲突，无法绑定预算。');
     let owner = row;
     if (row.parentThreadId && row.rootThreadId && row.rootThreadId !== row.threadId) {
-      const rootInventory = await account({threadId:row.rootThreadId});
+      const rootInventory = await account({threadId:row.rootThreadId,_identityThread:row.rootThreadId});
       const root = rootInventory.conversations.find(item=>item.threadId === row.rootThreadId);
       if (root && !root.issues?.some(issue=>/conflict|lineage/.test(issue))) owner = root;
     }
@@ -81,10 +81,10 @@ export function createIntegration({ readAccount, readThread, readQuota, estimate
     return {threadId:selected.id,accountId};
   }
   async function resolveLineage({accountId, threadId}) {
-    const inventory = await account({threadId});
+    const inventory = await account({threadId,_identityThread:threadId});
     const row = inventory.conversations?.find(row => (row.threadId || row.id) === threadId);
     if (!row?.issues?.some(issue=>/conflict|lineage/.test(issue)) && row?.parentThreadId && row.rootThreadId && row.relationship === 'subagent') {
-      const root = (await account({threadId:row.rootThreadId})).conversations.find(item=>item.threadId===row.rootThreadId);
+      const root = (await account({threadId:row.rootThreadId,_identityThread:row.rootThreadId})).conversations.find(item=>item.threadId===row.rootThreadId);
       if (!root || (root.accountId || 'local-unattributed') !== accountId || root.issues?.some(issue=>/conflict|lineage/.test(issue))) return null;
       return {rootThreadId:row.rootThreadId,relationship:'subagent',verified:true};
     }
@@ -116,33 +116,42 @@ export function createIntegration({ readAccount, readThread, readQuota, estimate
       period:ledger.period || period,updatedAt:ledger.observedAt,source:'codex-local-ledger',sourceLabel:'Gauge · Codex 本地记录',
       scope:'discoverable-local-telemetry',precision:c.timeFilterExact?'exact-observed-records':'partial-time-attribution',
       costComplete,pricingComplete:t.costComplete === true,scanComplete:c.localScanComplete === true,unpricedRequests:t.unpricedRequests,
-      estimatedTierRequests:t.estimatedTierRequests,byServiceTier:ledger.byServiceTier,
+      estimatedTierRequests:t.estimatedTierRequests,defaultWriteTokens:t.defaultWriteTokens,byServiceTier:ledger.byServiceTier,
       coverageComplete:false,accountIdentityStatus:ledger.accountStatus,qualityReasons:c.issues || []};
   }
   async function quota(args = {}) {
     const at=now();
-    const day=at.toLocaleDateString('sv-SE',{timeZone:'Asia/Shanghai'});
-    const todayStart=Date.parse(day+'T00:00:00+08:00');
-    const endAt=at.toISOString(),todayRequest={startAt:new Date(todayStart).toISOString(),endAt},
-      historyRequest={startAt:new Date(todayStart-29*86400000).toISOString(),endAt};
-    const recent=Promise.allSettled([account(todayRequest),account(historyRequest)]);
+    const todayStart = new Date(at);
+    todayStart.setHours(0, 0, 0, 0);
+    const monthStart = new Date(todayStart);
+    monthStart.setDate(monthStart.getDate() - 29);
+    const endAt=at.toISOString(),todayRequest={startAt:todayStart.toISOString(),endAt},
+      historyRequest={startAt:monthStart.toISOString(),endAt};
     const snapshot = await quotaSnapshot();
     const official = selectWeeklyWindow(snapshot,args.limitId || args.poolId).weekly;
     const accountId = snapshot.account?.accountId || snapshot.accountId || null;
     const poolId = args.limitId || args.poolId || official?.poolId;
     const cycleQuery = ledgerRequestForQuota(snapshot,{poolId});
-    let cycleUsage=null;
-    if (cycleQuery.request) cycleUsage=await account(cycleQuery.request);
+    const timezone=Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+    const requests=[todayRequest,historyRequest,...(cycleQuery.request?[cycleQuery.request]:[])].map(r=>({...r,timezone}));
+    let ledgers;
+    if (readPeriods && todayStart < at) {
+      try { ledgers=await readPeriods(requests); }
+      catch { /* A single malformed window must not hide the other two. */ }
+    }
+    if (!Array.isArray(ledgers) || ledgers.length!==requests.length) {
+      const reads=await Promise.allSettled(requests.map(r=>account({...r,_summaryOnly:true})));
+      ledgers=reads.map(r=>r.status==='fulfilled'?r.value:null);
+    }
+    const cycleUsage=ledgers[2] ?? null;
     const estimateInput=cycleUsage && normalizeCycleUsage(cycleUsage,{request:cycleQuery.request});
     const requestedAccount = normalizeRequest(args).accountId;
     const scopedQuota = requestedAccount && requestedAccount !== accountId ? {...snapshot,qualityReasons:[...(snapshot.qualityReasons || []),{code:'account_identity_mismatch',severity:'blocker'}]} : snapshot;
     const rawEstimate=estimateCapacity({accountUsage:estimateInput,quota:scopedQuota,poolId});
     const currentWindow=observedSummary(cycleUsage,official?.period || null);
-    const observations=await recent;
-    const today=observedSummary(observations[0].status==='fulfilled'?observations[0].value:null,todayRequest),
-      last30Days=observedSummary(observations[1].status==='fulfilled'?observations[1].value:null,historyRequest);
+    const today=observedSummary(ledgers[0],todayRequest),last30Days=observedSummary(ledgers[1],historyRequest);
     const costSummary={source:'codex-local-ledger',sourceLabel:'Gauge · Codex 本地记录',scope:'discoverable-local-telemetry',
-      bucketTimeZone:'Asia/Shanghai',updatedAt:endAt,today,last30Days,currentWindow,currentCycle:currentWindow,cycle:currentWindow,history:{last30Days}};
+      bucketTimeZone:Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',updatedAt:endAt,today,last30Days,currentWindow,currentCycle:currentWindow,cycle:currentWindow,history:{last30Days}};
     const observedCycleUsd=rawEstimate.observedCycleUsd ?? estimateInput?.apiEquivalentUsd ?? currentWindow.apiEquivalentUsd;
     const estimate={...rawEstimate,accountId,capacityUsd:rawEstimate.estimatedCapacityUsd,period:official?.period,
       usedFraction:official?.usedPercent == null ? null : official.usedPercent/100,observedAt:rawEstimate.updatedAt,

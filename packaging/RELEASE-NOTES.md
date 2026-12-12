@@ -1,27 +1,26 @@
-Gauge 是 **Codex Mac 桌面端的侧边栏插件**，重点展示每轮对话的 tokens 和 API 等价费用，并提供可选的对话预算。
+# Gauge 0.6.1
 
-- 每轮费用：拆分输入、缓存和输出，回看历史轮次、累计与趋势。
-- 对话预算：设置金额，查看生效后已用、剩余或超支；默认关闭，按需开启。
+这次更新修复压缩归档、重复计量和历史分页问题，增加 GPT-6.3 Astra 计价与 Codex Cloud 用量记录。
 
-第一次使用 Gauge，从这条指令开始：
+## 侧栏里可以查看什么
 
-```text
-我第一次使用 Gauge，还没有下载或安装这个插件。请按以下说明帮我下载、校验并安装，确认插件已启用，再告诉我如何第一次打开：
-https://raw.githubusercontent.com/DHCFE/gauge-codex-plugin/main/INSTALL.md
-```
+- 「对话」逐轮拆分未缓存输入、缓存读取、缓存写入和输出。点「计价依据」核对单价、长上下文和档位。支持在费用和 tokens 趋势之间切换。
+- 「账号」显示本机历史、已归档会话、Codex 官方用量与周额度。超大 CSV 和 JSON 使用分段传输。CSV 包含四项费用。
+- 「云端」可选记录活跃 Default Cloud 主任务的用量。按登录用户分隔，服务未运行时不会采集。官方估算取决于账号权限，缺失的历史不补价。
+- 「预算」显示已用、剩余与超支。预算是可选提醒，不会中断任务。升级保留现有设置。
 
-当前支持 Apple 芯片 Mac，需要已安装、能正常使用的 Codex 桌面客户端。无需 GitHub 登录、API Key 或额外开发工具。
+所有金额按 API 费率折算。模型订阅和官方结算以服务提供方为准。新版会重新建立索引，包含旧版本跳过的压缩记录。请等待账号页的进度完成。
 
-安装完成后，新开一个聊天，说「打开 Gauge 用量面板」。新对话没有记录时显示等待状态，正常使用 Codex 后自动更新；预算默认关闭。
+## 在云端对话右侧查看用量
 
-[完整新用户说明](https://github.com/DHCFE/gauge-codex-plugin/blob/main/INSTALL.md) · [下载最新安装包](https://github.com/DHCFE/gauge-codex-plugin/releases/latest/download/Gauge-mac-arm64.zip)
+在本机聊天打开「Gauge → 云端」，或从全局插件入口打开 Gauge Cloud，选择要查看的任务。新安装需先开启「记录用量」。可在本机面板直接查看该任务。
 
-Gauge 0.5.7 修复大日志导致子代理用量漏读的问题。每轮费用、对话累计与预算共用请求解析和去重规则，支持多层子代理、跨轮复用、迟到记录和归档副本；读取未完成或归属不确定时明确显示已知部分。保留新版提醒和 macOS HTTPS 代理支持。用量金额是 API 等价估算。安装、升级、回滚和界面接线已验证；原生插件列表的更新标记及 Hook 实际模型送达尚未验证。
+部分客户端打开云端聊天时会在加载本地插件之前报「未能显示 Gauge」或 `thread not found`。这时在上述任务旁点「独立侧栏」，回到云端聊天，点右栏的「+」打开浏览器，粘贴复制的本机地址。浏览器需要能访问这台 Mac 的 127.0.0.1。如果浏览器运行在远端，请改用本机浏览器。
 
-## 界面预览
+独立侧栏只读，限所选任务。链接含临时访问凭据，请勿分享。保持本机 Gauge 服务运行。切换账号、重新生成同一任务链接、服务退出或页面停止读取 30 分钟后，旧链接会失效。链接失效或手动重载时，请重新生成。退出记录前未捕获的历史、短任务和缺少权限的官方估算可能显示「未记录」或「不可读」。
 
-截图使用演示数据，预算图为已开启的示例。
+## 安装与更新
 
-| 每轮费用 | 对话预算 | 预算设置 |
-| --- | --- | --- |
-| <img src="https://raw.githubusercontent.com/DHCFE/gauge-codex-plugin/main/docs/images/round-usage.png" width="280" alt="每轮 API 等价费用与 tokens"> | <img src="https://raw.githubusercontent.com/DHCFE/gauge-codex-plugin/main/docs/images/conversation-budget.png" width="280" alt="对话预算已用与剩余"> | <img src="https://raw.githubusercontent.com/DHCFE/gauge-codex-plugin/main/docs/images/budget-setup.png" width="280" alt="设置对话预算金额"> |
+使用 Apple Silicon Mac 和支持插件的 Codex 桌面端。从完整安装包执行 `Install.command`，已有安装执行 `Update.command`。确认已启用后，新开聊天并发送「打开 Gauge 用量面板」。若仍显示旧版，请保存工作后重开客户端。
+
+[安装说明](https://github.com/DHCFE/gauge-codex-plugin/blob/main/INSTALL.md) · [更新说明](https://github.com/DHCFE/gauge-codex-plugin/blob/main/UPDATE.md) · [GPT-6.3 Astra 价格](https://developers.openai.com/api/docs/models/gpt-6.3-astra)

@@ -1,3 +1,4 @@
+import manifest from "../plugin/.codex-plugin/plugin.json" with { type: "json" };
 import { access } from 'node:fs/promises';
 import { constants } from 'node:fs';
 import { spawn } from 'node:child_process';
@@ -12,14 +13,14 @@ export const CODEX_CANDIDATES = Object.freeze([
   '/usr/local/bin/codex', '/opt/homebrew/bin/codex',
 ]);
 
-// Independent stdio client for documented official account RPCs. Codex owns
-// existing authentication. No auth-file access, login, resets or model turns.
-export async function readCodexAppServer({ executable, spawnProcess = spawn,
-  timeoutMs = 20000, clock = Date.now } = {}) {
+// Codex owns authentication. This client uses only read operations.
+export async function withCodexAppServer({ executable, spawnProcess = spawn,
+  timeoutMs = 20000 } = {}, read) {
   const child = spawnProcess(executable, [...CODEX_QUOTA_ARGS], {
     cwd: tmpdir(), stdio: ['pipe', 'pipe', 'ignore'], windowsHide: true,
   });
   let id = 0, buffer = '', totalBytes = 0, ended = false;
+  child.stdout.setEncoding('utf8');
   const deadline = Date.now() + timeoutMs;
   const pending = new Map();
   const fail = code => {
@@ -35,7 +36,7 @@ export async function readCodexAppServer({ executable, spawnProcess = spawn,
   child.stdout.on('data', chunk => {
     totalBytes += Buffer.byteLength(chunk);
     if (totalBytes > 1024 * 1024) { fail('provider_output_limit'); child.kill('SIGKILL'); return; }
-    buffer += chunk.toString();
+    buffer += chunk;
     for (;;) {
       const index = buffer.indexOf('\n'); if (index < 0) break;
       const line = buffer.slice(0, index); buffer = buffer.slice(index + 1);
@@ -64,8 +65,24 @@ export async function readCodexAppServer({ executable, spawnProcess = spawn,
     });
   }
   try {
-    await call('initialize', { clientInfo: { name: 'tokenlens-quota', version: '0.5.10' }, capabilities: { experimentalApi: true } });
+    await call('initialize', { clientInfo: { name: 'gauge', version: manifest.version }, capabilities: { experimentalApi: true } });
     child.stdin.write(JSON.stringify({ method: 'initialized' }) + '\n');
+    return await read(call);
+  } finally {
+    fail('provider_closed'); child.stdin.end();
+    if (child.exitCode === null && child.signalCode == null) {
+      child.kill('SIGTERM');
+      await new Promise(resolve => {
+        const timer = setTimeout(() => { child.kill('SIGKILL'); resolve(); }, 1000);
+        child.once('close', () => { clearTimeout(timer); resolve(); });
+      });
+    }
+  }
+}
+
+export function readCodexAppServer(options = {}) {
+  const { clock = Date.now } = options;
+  return withCodexAppServer(options, async call => {
     const auth = await call('account/read', { refreshToken: false });
     if (!auth?.account || auth.account.type !== 'chatgpt') return {
       status: 'unavailable', source: 'codex-app-server', reason: auth?.account ? 'chatgpt_quota_not_supported_for_auth_mode' : 'codex_login_required',
@@ -77,16 +94,16 @@ export async function readCodexAppServer({ executable, spawnProcess = spawn,
       account: { accountId: auth.account.accountId ?? null, type: auth.account.type, planType: auth.account.planType ?? null,
         accountRef: email ? createHash('sha256').update('tokenlens-current-login:' + email).digest('hex') : null },
       rateLimits: limits?.rateLimits ?? null, rateLimitsByLimitId: limits?.rateLimitsByLimitId ?? null };
-  } finally {
-    fail('provider_closed'); child.stdin.end();
-    if (child.exitCode === null) {
-      child.kill('SIGTERM');
-      await new Promise(resolve => {
-        const timer = setTimeout(() => { child.kill('SIGKILL'); resolve(); }, 1000);
-        child.once('close', () => { clearTimeout(timer); resolve(); });
-      });
-    }
+  });
+}
+
+export async function findCodexExecutable({ executable, candidates = CODEX_CANDIDATES,
+  path = process.env.PATH ?? '', canExecute = candidate => access(candidate, constants.X_OK) } = {}) {
+  if (executable) return executable;
+  for (const candidate of [...candidates, ...path.split(delimiter).filter(Boolean).map(dir => join(dir, 'codex'))]) {
+    try { await canExecute(candidate); return candidate; } catch { /* try next installed location */ }
   }
+  return null;
 }
 
 export function createCodexQuotaProvider({ executable, candidates = CODEX_CANDIDATES,
@@ -97,12 +114,7 @@ export function createCodexQuotaProvider({ executable, candidates = CODEX_CANDID
     if (cached && clock() - cached.at >= 0 && clock() - cached.at < cacheMs) return cached.value;
     if (inFlight) return inFlight;
     inFlight = (async () => {
-      let selected = executable;
-      if (!selected) {
-        for (const candidate of [...candidates, ...path.split(delimiter).filter(Boolean).map(dir => join(dir, 'codex'))]) {
-          try { await canExecute(candidate); selected = candidate; break; } catch { /* next installed Codex location */ }
-        }
-      }
+      const selected = await findCodexExecutable({ executable, candidates, path, canExecute });
       if (!selected) return { status: 'unsupported', source: 'codex-app-server', reason: 'codex_cli_not_installed' };
       try {
         const value = await rpc({ executable: selected, timeoutMs, clock });

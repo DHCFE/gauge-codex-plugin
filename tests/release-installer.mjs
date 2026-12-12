@@ -20,6 +20,13 @@ function fixture(t,extra={}) {
   const installer=createReleaseInstaller({repository:'DHCFE/gauge-codex-plugin',currentVersion:'0.5.8',platform:'darwin',arch:'arm64',env:{HOME:temp,TOKENLENS_CODEX:'/bin/true'},
     updates:{release:async()=>manifest},fetchImpl:async url=>{calls.push(['download',url]);return new Response(bytes);},
     run:async(file,args,opts)=>{calls.push([file,...args]);
+      if(extra.staleNeighbor&&args[0]==='plugin'&&args[1]==='marketplace')throw Error('unrelated missing marketplace');
+      if(extra.staleNeighbor&&args[0]==='plugin'&&args[1]==='list'){
+        assert.deepEqual(args,['plugin','list','--marketplace','tokenlens-local','--json']);
+        return {stdout:JSON.stringify({installed:[{name:'tokenlens-prototype',version:'0.5.9',enabled:true,
+          marketplaceName:'tokenlens-local',marketplaceSource:{sourceType:'local',source}}],
+          available:extra.shared?[{name:'unrelated',marketplaceName:'tokenlens-local'}]:[]})};
+      }
       if(args[0]==='plugin'&&args[1]==='marketplace')return {stdout:JSON.stringify({marketplaces:[{name:'tokenlens-local',root:source,marketplaceSource:{sourceType:'local'}}]})};
       if(args[0]==='plugin'&&args[1]==='list')return {stdout:JSON.stringify({installed:[{name:'tokenlens-prototype',version:'0.5.9',enabled:true}]})};
       if(file==='/bin/bash')return {stdout:'installed'};
@@ -42,6 +49,14 @@ test('checksum failure leaves current installation untouched and is retryable',a
   await assert.rejects(f.installer.install('0.5.9'),/校验失败/);
   assert.ok(!f.calls.some(call=>call[0]==='/bin/bash'));
   await assert.rejects(f.installer.install('0.5.8'),/更新的发行版/);
+});
+test('a missing unrelated marketplace cannot break Gauge updates or relax source checks',async t=>{
+  const ok=fixture(t,{staleNeighbor:true});
+  assert.equal((await ok.installer.install('0.5.9')).status,'installed');
+  assert.ok(!ok.calls.some(call=>call[2]==='marketplace'));
+  const blocked=fixture(t,{staleNeighbor:true,shared:true});
+  await assert.rejects(blocked.installer.install('0.5.9'),/其他插件/);
+  assert.ok(!blocked.calls.some(call=>call[0]==='download'));
 });
 test('unavailable and changed feed refuses installation before download',async t=>{
   const f=fixture(t,{updates:{release:async()=>{throw Error('版本信息已变化');}}});

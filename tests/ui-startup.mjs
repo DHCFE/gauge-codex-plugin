@@ -1,6 +1,6 @@
 // Real bundled UI and MCP bridge, with isolated Codex records and a test host.
 import assert from 'node:assert/strict';
-import {mkdtempSync,mkdirSync,writeFileSync,rmSync,existsSync,readFileSync} from 'node:fs';
+import {mkdtempSync,mkdirSync,appendFileSync,writeFileSync,rmSync,existsSync,readFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {resolve,join} from 'node:path';
 import {pathToFileURL} from 'node:url';
@@ -86,6 +86,25 @@ try {
   await page.evaluate(()=>window.hostThread='fresh-chat');
   await frame.locator('#tokens').filter({hasText:'210 tokens'}).waitFor({timeout:10000});
   assert.equal(await frame.locator('#turnList .turn').count(),1,'a thread identity supplied after the first message binds without reopening');
+  assert.equal(await frame.locator('#textRate').textContent(),'—');
+  assert.match(await frame.locator('#performanceNote').textContent(),/等待正文片段/);
+  const rollout=join(folder,'rollout-test-fresh-chat.jsonl'), now=Date.now();
+  const appendPerformance=(type,fields)=>appendFileSync(rollout,JSON.stringify({
+    type:'event_msg',timestamp:new Date().toISOString(),payload:{type,thread_id:'fresh-chat',turn_id:'turn',...fields}
+  })+'\n');
+  appendPerformance('item_completed',{item:{type:'AgentMessage',id:'text'},content_token_count:84,started_at_ms:now-2000,completed_at_ms:now});
+  await frame.locator('#textRate').filter({hasText:'42.0'}).waitFor({timeout:10000});
+  assert.equal(await frame.locator('#firstToken').textContent(),'—');
+  appendPerformance('task_complete',{time_to_first_token_ms:1380,duration_ms:4000});
+  await frame.locator('#firstToken').filter({hasText:'1.38'}).waitFor({timeout:10000});
+  assert.equal(await frame.locator('#firstTokenUnit').textContent(),'s');
+  await frame.locator('#totalTab').click();
+  assert.equal(await frame.locator('#performance').isHidden(),true);
+  await frame.locator('#turnTab').click();
+  await page.evaluate(()=>window.openPanel('older-chat'));
+  await frame.locator('#tokens').filter({hasText:'1,010 tokens'}).waitFor({timeout:10000});
+  assert.equal(await frame.locator('#textRate').textContent(),'—','performance cannot carry over to a different chat');
+  assert.equal(await frame.locator('#firstToken').textContent(),'—');
   assert.deepEqual(await page.evaluate(()=>window.messages),[]);
   assert.deepEqual(await page.evaluate(()=>window.hostErrors),[]);
   assert.deepEqual(errors,[]);
@@ -118,10 +137,21 @@ try {
   record('terra-chat',1000,'gpt-6.1-terra');
   await page.evaluate(()=>window.openPanel('terra-chat'));
   await frame.locator('#model').filter({hasText:'gpt-6.1-terra'}).waitFor();
-  assert.equal(await frame.locator('#amount').textContent(),'$0.0010');
+  // 1,000 × $1/M + 10 × $5/M = $0.00105. Use the same decimal half-up
+  // display as the account view, avoiding binary Number.toFixed tie drift.
+  assert.equal(await frame.locator('#amount').textContent(),'$0.0011');
+  for (const [model,amount] of [['gpt-6.2-sol','$0.0021'],['gpt-6.2-astra','$0.0084'],['gpt-6.3-astra','$0.0084']]) {
+    record(model,1000,model);
+    await page.evaluate(id=>window.openPanel(id),model);
+    await frame.locator('#model').filter({hasText:model}).waitFor();
+    assert.equal(await frame.locator('#amount').textContent(),amount);
+    assert.equal(await frame.locator('#breakdown .part').count(),4);
+    if(model==='gpt-6.3-astra')assert.match(await frame.locator('#rateCards').textContent(),/缓存读取 \$0\.4.*缓存写入 \$10.*输出 \$40/);
+    assert.equal(await frame.locator('#warningDetails').isHidden(),true);
+  }
   assert.ok(!calls.includes('set_conversation_budget')&&!calls.includes('get_budget_context'));
   assert.equal(existsSync(join(data,'budgets-v1.json')),false);
-  console.log('PASS: real bundled UI startup, account data, polling and chat isolation; oversized child record contributes to displayed turn; update notice fits 390px and installs directly only after click; budgets remain untouched');
+  console.log('PASS: real bundled UI startup, account data, performance polling and chat isolation; oversized child record contributes to displayed turn; update notice fits 390px and installs directly only after click; budgets remain untouched');
 } finally {
   if(browser)await browser.close();if(server)await new Promise(resolve=>server.close(resolve));
   await client.close();rmSync(home,{recursive:true,force:true});

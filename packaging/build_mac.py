@@ -74,6 +74,10 @@ for source in Path(pyinstaller).parent.glob('pyinstaller-*.dist-info/licenses/*'
     if source.is_file():
         shutil.copyfile(source, licenses / ('PYINSTALLER-' + source.name))
 
+for source in Path(pyinstaller).parent.glob('backports_zstd-*.dist-info/licenses/*'):
+    if source.is_file():
+        shutil.copyfile(source, licenses / ('ZSTD-' + source.name))
+
 # Runtime dependency origins from the packager, rather than machine-specific paths.
 toc = ast.literal_eval((WORK / 'freeze-work/tokenlens-usage/Analysis-00.toc').read_text())
 def binaries(value):

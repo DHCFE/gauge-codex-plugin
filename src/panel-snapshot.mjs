@@ -4,7 +4,7 @@ import { homedir } from 'node:os';
 import { createHash, randomUUID } from 'node:crypto';
 
 const digest = value => createHash('sha256').update(value).digest('hex');
-const day = value => new Date(value).toLocaleDateString('sv-SE', { timeZone: 'Asia/Shanghai' });
+const day = value => new Date(value).toLocaleDateString('sv-SE');
 
 // The snapshot is shared by panel instances and MCP processes, never by conversations.
 export function createPanelSnapshot({ dataDir, codexHome = process.env.CODEX_HOME || join(homedir(), '.codex'), now = Date.now, version = 1 }) {
@@ -12,7 +12,13 @@ export function createPanelSnapshot({ dataDir, codexHome = process.env.CODEX_HOM
   function identity() {
     try {
       const raw = readFileSync(join(codexHome, 'auth.json'), 'utf8'), auth = JSON.parse(raw);
-      return digest(JSON.stringify([resolve(codexHome), auth.auth_mode, auth.tokens?.account_id || digest(raw)]));
+      const tokens = auth.tokens;
+      let subject;
+      try {
+        const claims = JSON.parse(Buffer.from((tokens.id_token || tokens.access_token).split('.')[1], 'base64url'));
+        subject = claims['https://api.openai.com/auth']?.chatgpt_user_id || claims.sub;
+      } catch { /* Without a stable user identity, invalidate on credential changes. */ }
+      return digest(JSON.stringify([resolve(codexHome), auth.auth_mode, tokens?.account_id, subject || digest(raw)]));
     } catch (error) { return error.code === 'ENOENT' ? digest(resolve(codexHome) + ':logged-out') : null; }
   }
   function load() {
@@ -31,15 +37,23 @@ export function createPanelSnapshot({ dataDir, codexHome = process.env.CODEX_HOM
       const result = { savedAt: snapshot.savedAt, accountUsage: snapshot.accountUsage, quota: snapshot.quota };
       if (result.quota) {
         const q = result.quota, end = Date.parse(q.weekly?.period?.endAt);
-        if (!Number.isFinite(end) || end <= now()) {
+        const expired=!Number.isFinite(end) || end <= now();
+        if (expired) {
           q.weekly = null;
           q.estimate = null;
           q.pools = [];
-          if (q.costs) q.costs.currentWindow = null;
         }
-        if (q.costs && day(q.costs.updatedAt) !== day(now())) {
-          q.costs.today = null;
-          q.costs.last30Days = null;
+        for (const costs of [q.costs,q.costSummary]) {
+          if (!costs) continue;
+          if (expired) {
+            costs.currentWindow=null;costs.currentCycle=null;costs.cycle=null;
+          }
+          if (day(costs.updatedAt) !== day(now()) ||
+              costs.bucketTimeZone && costs.bucketTimeZone !== Intl.DateTimeFormat().resolvedOptions().timeZone) {
+            costs.today = null;
+            costs.last30Days = null;
+            if (costs.history) costs.history.last30Days=null;
+          }
         }
       }
       return result;

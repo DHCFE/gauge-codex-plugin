@@ -19,6 +19,11 @@ export default async function check(page) {
   assert((await page.locator('#breakdown').textContent()).includes('8,000 tokens'), 'Selection updates actual breakdown');
   assert(!await list.isVisible(), 'Selection dismisses list');
   assert(await trigger.evaluate(el => el === document.activeElement), 'Selection restores trigger focus');
+  await page.evaluate(() => Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async phrase=>{window.copiedPhrase=phrase;}}}));
+  await page.locator('#copyTurnSearch').click();
+  await page.locator('#turnSearchStatus').filter({hasText:'已复制'}).waitFor();
+  assert(await page.evaluate(() => window.copiedPhrase) === '所选轮用户消息 t8', 'Search phrase uses selected historical turn');
+  await trigger.focus();
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('ArrowUp');
   await page.evaluate(() => {

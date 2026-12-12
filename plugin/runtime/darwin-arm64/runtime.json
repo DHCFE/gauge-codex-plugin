@@ -10,11 +10,14 @@
   "builtOnMacOS": "15.6.1",
   "signing": "ad-hoc; not notarized",
   "sources": {
-    "plugin/scripts/account_usage.py": "363b1d495989ddf4ecf4263957d10f49cabf793b57973392696d45f49b516ff9",
-    "plugin/scripts/agent_usage.py": "01ccf939b7aa8bad559229750591cbef11bcdac8e19488303ad99f7e3c5f4e28",
-    "plugin/scripts/cost_meter.py": "624816abc1de8e31ffeb748b7e83dcce08541c56bc54c4f6376c4fda797f8e55",
-    "plugin/scripts/live_usage.py": "06d742b98e589429d737ae50dc0f4ccb61755797a34fadd03b57f999cf5234cb",
-    "plugin/scripts/service_tiers.py": "7b2e8b557a99f90cdce83ebb44b320078a80d668911cec32561a600d37dd199e",
-    "plugin/scripts/usage_dispatch.py": "3f3267df1dcd47a59014f357d3ef41d87b04c78bf98caca2a9f1ddd0852bc791"
+    "plugin/scripts/account_usage.py": "a21870a6a3e0eba45af89bf97a0fd23be40bad43f42ff436850c5ae15a6f6303",
+    "plugin/scripts/agent_usage.py": "01e8bcaaca560d6614cdf04ab65605e86d144159d7725bb01778a7a5ef140404",
+    "plugin/scripts/cloud_usage.py": "0de68f3761b0b1f68c60067b4478d6f8356562bd992dded2606cb0cf228994b4",
+    "plugin/scripts/cost_meter.py": "d20f8c60e64956f334c72438c671f20c3049bbea71acdaaf2e5149bda254aa2c",
+    "plugin/scripts/live_usage.py": "804ca7059c4771395d02297bbba4fb5d7f58a7317d9c72b7408d2adba6224322",
+    "plugin/scripts/performance.py": "33438a1f85dcb8e6ad6f2bde7b9097bbe04fb6ef7e87146256f7e27cd0dd6fe5",
+    "plugin/scripts/rollouts.py": "437116d885b9cc1eef72fab61c66fac256d3f467300fcb981cf55d1b5094a784",
+    "plugin/scripts/service_tiers.py": "f41d5dc07502d124feb91818a665b6109e3af1f4024acbe94277ecb5ce1e89be",
+    "plugin/scripts/usage_dispatch.py": "4a159cecb3473d57d0628fc2d164b55ecf2564ec5de17c8063fa3ff795ea380d"
   }
 }

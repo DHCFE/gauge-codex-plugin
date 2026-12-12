@@ -18,13 +18,13 @@ for(const file of ['plugin','.agents','packaging/manage.sh','Install.command','U
 for(const [src,dest] of [['packaging/PUBLIC-README.md','README.md'],['packaging/INSTALL.md','INSTALL.md'],['packaging/UPDATE.md','UPDATE.md'],['packaging/install.sh','install.sh']])copyFileSync(join(root,src),join(output,dest));
 chmodSync(join(output,'install.sh'),0o755);
 mkdirSync(join(output,'docs/images'),{recursive:true});
-for(const file of ['round-usage.png','conversation-budget.png','budget-setup.png']) {
+for(const file of ['round-usage.png','conversation-budget.png','budget-setup.png','cloud-dark.png','trend-dark.png']) {
   copyFileSync(join(root,'docs/images',file),join(output,'docs/images',file));
 }
 // Publish maintainable sources and synthetic tests alongside the installable plugin.
 for (const folder of ['src','web','packaging','tests','claude-mod']) {
   rmSync(join(output,folder),{recursive:true,force:true});
-  cpSync(join(root,folder),join(output,folder),{recursive:true,filter:path=>!path.includes('__pycache__')&&!path.endsWith('.pyc')&&!/verify-|integration-actual/.test(path)});
+  cpSync(join(root,folder),join(output,folder),{recursive:true,filter:path=>!path.endsWith('.DS_Store')&&!path.includes('__pycache__')&&!path.endsWith('.pyc')&&!/verify-|integration-actual/.test(path)});
 }
 chmodSync(join(output,'packaging/manage.sh'),0o755);
 for(const file of ['package.json','package-lock.json','build.mjs','test.mjs','CHANGELOG.md','RELEASE-ACCEPTANCE.md','DISTRIBUTION.md'])copyFileSync(join(root,file),join(output,file));

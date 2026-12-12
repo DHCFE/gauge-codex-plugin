@@ -1,12 +1,12 @@
 {
   "name": "tokenlens-prototype",
-  "version": "0.5.10",
-  "description": "Local Codex usage, account analytics and opt-in conversation budgets; default budgets disabled.",
+  "version": "0.6.1",
+  "description": "Codex turn and Cloud token usage, API-equivalent cost, performance and opt-in budgets.",
   "mcpServers": "./.mcp.json",
   "interface": {
     "displayName": "Gauge",
-    "shortDescription": "本地用量、账号明细与可选对话预算",
-    "longDescription": "本地读取轮次与账号用量，显示费用来源、项目和日趋势、官方周周期容量估算；每个对话的预算默认关闭，显式开启后提供局部模型上下文。金额为 API 等价费用。",
+    "shortDescription": "逐轮 API 费用、Codex Cloud 用量与对话预算",
+    "longDescription": "按请求折算本机和云端用量，查看缓存读写、生成速度、账号额度与历史趋势。可开启云端记录和对话软预算。官方用量与 API 等价费用分列。",
     "developerName": "Gauge",
     "category": "Productivity",
     "capabilities": [

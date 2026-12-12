@@ -452,9 +452,9 @@ var require_codegen = __commonJS({
       }
     };
     var Label = class extends Node {
-      constructor(label) {
+      constructor(label2) {
         super();
-        this.label = label;
+        this.label = label2;
         this.names = {};
       }
       render({ _n }) {
@@ -462,14 +462,14 @@ var require_codegen = __commonJS({
       }
     };
     var Break = class extends Node {
-      constructor(label) {
+      constructor(label2) {
         super();
-        this.label = label;
+        this.label = label2;
         this.names = {};
       }
       render({ _n }) {
-        const label = this.label ? ` ${this.label}` : "";
-        return `break${label};` + _n;
+        const label2 = this.label ? ` ${this.label}` : "";
+        return `break${label2};` + _n;
       }
     };
     var Throw = class extends Node {
@@ -881,12 +881,12 @@ var require_codegen = __commonJS({
         return this._endBlockNode(For);
       }
       // `label` statement
-      label(label) {
-        return this._leafNode(new Label(label));
+      label(label2) {
+        return this._leafNode(new Label(label2));
       }
       // `break` statement
-      break(label) {
-        return this._leafNode(new Break(label));
+      break(label2) {
+        return this._leafNode(new Break(label2));
       }
       // `return` statement
       return(value) {
@@ -2220,20 +2220,20 @@ var require_resolve = __commonJS({
       return false;
     }
     function countKeys(schema) {
-      let count = 0;
+      let count2 = 0;
       for (const key in schema) {
         if (key === "$ref")
           return Infinity;
-        count++;
+        count2++;
         if (SIMPLE_INLINED.has(key))
           continue;
         if (typeof schema[key] == "object") {
-          (0, util_1.eachItem)(schema[key], (sch) => count += countKeys(sch));
+          (0, util_1.eachItem)(schema[key], (sch) => count2 += countKeys(sch));
         }
-        if (count === Infinity)
+        if (count2 === Infinity)
           return Infinity;
       }
-      return count;
+      return count2;
     }
     function getFullPath(resolver, id2 = "", normalize) {
       if (normalize !== false)
@@ -5715,8 +5715,8 @@ var require_contains = __commonJS({
         cxt.result(valid, () => cxt.reset());
         function validateItemsWithCount() {
           const schValid = gen.name("_valid");
-          const count = gen.let("count", 0);
-          validateItems(schValid, () => gen.if(schValid, () => checkLimits(count)));
+          const count2 = gen.let("count", 0);
+          validateItems(schValid, () => gen.if(schValid, () => checkLimits(count2)));
         }
         function validateItems(_valid, block) {
           gen.forRange("i", 0, len, (i) => {
@@ -5729,16 +5729,16 @@ var require_contains = __commonJS({
             block();
           });
         }
-        function checkLimits(count) {
-          gen.code((0, codegen_1._)`${count}++`);
+        function checkLimits(count2) {
+          gen.code((0, codegen_1._)`${count2}++`);
           if (max === void 0) {
-            gen.if((0, codegen_1._)`${count} >= ${min}`, () => gen.assign(valid, true).break());
+            gen.if((0, codegen_1._)`${count2} >= ${min}`, () => gen.assign(valid, true).break());
           } else {
-            gen.if((0, codegen_1._)`${count} > ${max}`, () => gen.assign(valid, false).break());
+            gen.if((0, codegen_1._)`${count2} > ${max}`, () => gen.assign(valid, false).break());
             if (min === 1)
               gen.assign(valid, true);
             else
-              gen.if((0, codegen_1._)`${count} >= ${min}`, () => gen.assign(valid, true));
+              gen.if((0, codegen_1._)`${count2} >= ${min}`, () => gen.assign(valid, true));
           }
         }
       }
@@ -7303,6 +7303,32 @@ var require_content_type = __commonJS({
   }
 });
 
+// plugin/.codex-plugin/plugin.json
+var plugin_default = {
+  name: "tokenlens-prototype",
+  version: "0.6.1",
+  description: "Codex turn and Cloud token usage, API-equivalent cost, performance and opt-in budgets.",
+  mcpServers: "./.mcp.json",
+  interface: {
+    displayName: "Gauge",
+    shortDescription: "\u9010\u8F6E API \u8D39\u7528\u3001Codex Cloud \u7528\u91CF\u4E0E\u5BF9\u8BDD\u9884\u7B97",
+    longDescription: "\u6309\u8BF7\u6C42\u6298\u7B97\u672C\u673A\u548C\u4E91\u7AEF\u7528\u91CF\uFF0C\u67E5\u770B\u7F13\u5B58\u8BFB\u5199\u3001\u751F\u6210\u901F\u5EA6\u3001\u8D26\u53F7\u989D\u5EA6\u4E0E\u5386\u53F2\u8D8B\u52BF\u3002\u53EF\u5F00\u542F\u4E91\u7AEF\u8BB0\u5F55\u548C\u5BF9\u8BDD\u8F6F\u9884\u7B97\u3002\u5B98\u65B9\u7528\u91CF\u4E0E API \u7B49\u4EF7\u8D39\u7528\u5206\u5217\u3002",
+    developerName: "Gauge",
+    category: "Productivity",
+    capabilities: [
+      "Interactive",
+      "Read"
+    ],
+    defaultPrompt: [
+      "\u6253\u5F00 Gauge \u7528\u91CF\u9762\u677F"
+    ],
+    brandColor: "#171717",
+    composerIcon: "./assets/icon.svg",
+    logo: "./assets/icon.svg"
+  },
+  hooks: "./hooks/hooks.json"
+};
+
 // node_modules/zod/v3/helpers/util.js
 var util;
 (function(util2) {
@@ -8176,11 +8202,11 @@ function datetimeRegex(args) {
   regex = `${regex}(${opts.join("|")})`;
   return new RegExp(`^${regex}$`);
 }
-function isValidIP(ip, version2) {
-  if ((version2 === "v4" || !version2) && ipv4Regex.test(ip)) {
+function isValidIP(ip, version3) {
+  if ((version3 === "v4" || !version3) && ipv4Regex.test(ip)) {
     return true;
   }
-  if ((version2 === "v6" || !version2) && ipv6Regex.test(ip)) {
+  if ((version3 === "v6" || !version3) && ipv6Regex.test(ip)) {
     return true;
   }
   return false;
@@ -8207,11 +8233,11 @@ function isValidJWT(jwt2, alg) {
     return false;
   }
 }
-function isValidCidr(ip, version2) {
-  if ((version2 === "v4" || !version2) && ipv4CidrRegex.test(ip)) {
+function isValidCidr(ip, version3) {
+  if ((version3 === "v4" || !version3) && ipv4CidrRegex.test(ip)) {
     return true;
   }
-  if ((version2 === "v6" || !version2) && ipv6CidrRegex.test(ip)) {
+  if ((version3 === "v6" || !version3) && ipv6CidrRegex.test(ip)) {
     return true;
   }
   return false;
@@ -12149,14 +12175,14 @@ function codePointLength(str) {
   const units = str.length;
   if (!highSurrogate.test(str))
     return units;
-  let count = units;
+  let count2 = units;
   for (let i = 0; i < units - 1; i++) {
     if ((str.charCodeAt(i) & 64512) === 55296 && (str.charCodeAt(i + 1) & 64512) === 56320) {
-      count--;
+      count2--;
       i++;
     }
   }
-  return count;
+  return count2;
 }
 function getLengthableOrigin(input2) {
   if (Array.isArray(input2))
@@ -12912,10 +12938,10 @@ function nanoidOfLength(length) {
 var duration = /^P(?:(\d+W)|(?!.*W)(?=\d|T\d)(\d+Y)?(\d+M)?(\d+D)?(T(?=\d)(\d+H)?(\d+M)?(\d+([.,]\d+)?S)?)?)$/;
 var extendedDuration = /^[-+]?P(?!$)(?:(?:[-+]?\d+Y)|(?:[-+]?\d+[.,]\d+Y$))?(?:(?:[-+]?\d+M)|(?:[-+]?\d+[.,]\d+M$))?(?:(?:[-+]?\d+W)|(?:[-+]?\d+[.,]\d+W$))?(?:(?:[-+]?\d+D)|(?:[-+]?\d+[.,]\d+D$))?(?:T(?=[\d+-])(?:(?:[-+]?\d+H)|(?:[-+]?\d+[.,]\d+H$))?(?:(?:[-+]?\d+M)|(?:[-+]?\d+[.,]\d+M$))?(?:[-+]?\d+(?:[.,]\d+)?S)?)??$/;
 var guid = /^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$/;
-var uuid = (version2) => {
-  if (!version2)
+var uuid = (version3) => {
+  if (!version3)
     return /^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/;
-  return new RegExp(`^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-${version2}[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$`);
+  return new RegExp(`^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-${version3}[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$`);
 };
 var uuid4 = /* @__PURE__ */ uuid(4);
 var uuid6 = /* @__PURE__ */ uuid(6);
@@ -14916,7 +14942,7 @@ function handleIntersectionResults(result, left, right) {
   const unrecKeys = /* @__PURE__ */ new Map();
   let unrecIssue;
   const keyIssues = /* @__PURE__ */ new Map();
-  const collect = (iss, side) => {
+  const collect = (iss, side2) => {
     let keys;
     if (iss.code === "unrecognized_keys" && !iss.path?.length) {
       unrecIssue ?? (unrecIssue = iss);
@@ -14932,7 +14958,7 @@ function handleIntersectionResults(result, left, right) {
     for (const k of keys) {
       if (!unrecKeys.has(k))
         unrecKeys.set(k, {});
-      unrecKeys.get(k)[side] = true;
+      unrecKeys.get(k)[side2] = true;
     }
     return true;
   };
@@ -16511,8 +16537,8 @@ function az_default() {
 }
 
 // node_modules/zod/v4/locales/be.js
-function getBelarusianPlural(count, one, few, many) {
-  const absCount = Math.abs(count);
+function getBelarusianPlural(count2, one, few, many) {
+  const absCount = Math.abs(count2);
   const lastDigit = absCount % 10;
   const lastTwoDigits = absCount % 100;
   if (lastTwoDigits >= 11 && lastTwoDigits <= 19) {
@@ -19159,8 +19185,8 @@ function hu_default() {
 }
 
 // node_modules/zod/v4/locales/hy.js
-function getArmenianPlural(count, one, many) {
-  return Math.abs(count) === 1 ? one : many;
+function getArmenianPlural(count2, one, many) {
+  return Math.abs(count2) === 1 ? one : many;
 }
 function withDefiniteArticle(word) {
   if (!word)
@@ -21898,8 +21924,8 @@ function ro_default() {
 }
 
 // node_modules/zod/v4/locales/ru.js
-function getRussianPlural(count, one, few, many) {
-  const absCount = Math.abs(count);
+function getRussianPlural(count2, one, few, many) {
+  const absCount = Math.abs(count2);
   const lastDigit = absCount % 10;
   const lastTwoDigits = absCount % 100;
   if (lastTwoDigits >= 11 && lastTwoDigits <= 19) {
@@ -24115,9 +24141,9 @@ function codePointLengthVar(doc, ctx, accessor, inDoubt) {
   doc.write(`const ${v} = typeof ${accessor} === "string" && ${inDoubt} ? ${cpLen}(${accessor}) : ${accessor}.length;`);
   return v;
 }
-function numericOperand(value, label) {
+function numericOperand(value, label2) {
   if (typeof value !== "number" || !Number.isFinite(value)) {
-    throw new ZodCompileUnsupportedError(`${label} bound of type ${typeof value}`);
+    throw new ZodCompileUnsupportedError(`${label2} bound of type ${typeof value}`);
   }
   return `${value}`;
 }
@@ -31012,10 +31038,10 @@ function fromJSONSchema(schema, params) {
   } catch {
     throw new Error("fromJSONSchema input is not valid JSON (possibly cyclic); use $defs/$ref for recursive schemas");
   }
-  const version2 = detectVersion(normalized, params?.defaultTarget);
+  const version3 = detectVersion(normalized, params?.defaultTarget);
   const defs = normalized.$defs || normalized.definitions || {};
   const ctx = {
-    version: version2,
+    version: version3,
     defs,
     refs: /* @__PURE__ */ new Map(),
     processing: /* @__PURE__ */ new Set(),
@@ -31038,11 +31064,11 @@ function deepPartial(schema) {
 }
 
 // node_modules/zod/v4/classic/in-out.js
-function withChecks(side, checks) {
+function withChecks(side2, checks) {
   if (!checks?.length)
-    return side;
-  const def = side._zod.def;
-  return clone(side, mergeDefs(def, { checks: [...def.checks ?? [], ...checks] }), { parent: true });
+    return side2;
+  const def = side2._zod.def;
+  return clone(side2, mergeDefs(def, { checks: [...def.checks ?? [], ...checks] }), { parent: true });
 }
 function outSide(def) {
   return withChecks(def.out, def.checks);
@@ -38717,8 +38743,9 @@ function G(B, Q, F, V, q) {
 }
 
 // src/server.mjs
-import { readFileSync as readFileSync4 } from "node:fs";
-import { createServer as createServer2 } from "node:http";
+import { readFileSync as readFileSync5 } from "node:fs";
+import { createServer as createServer3 } from "node:http";
+import { randomUUID as randomUUID7 } from "node:crypto";
 
 // src/usage-engine.mjs
 import { spawn } from "node:child_process";
@@ -38727,17 +38754,25 @@ import { fileURLToPath } from "node:url";
 var script = new URL("./scripts/usage_dispatch.py", import.meta.url);
 var engine = new URL(`./runtime/${process.platform}-${process.arch}/usage-engine/tokenlens-usage`, import.meta.url);
 var pending = /* @__PURE__ */ new Map();
-var telemetryQueue = Promise.resolve();
+var queues = /* @__PURE__ */ new Map();
+function startTelemetry(body) {
+  const bundled = existsSync(engine) && !process.env.TOKENLENS_PYTHON;
+  const child = spawn(bundled ? fileURLToPath(engine) : process.env.TOKENLENS_PYTHON || "python3", bundled ? [] : [fileURLToPath(script)], {
+    stdio: ["pipe", "pipe", "ignore"],
+    env: { ...process.env, TOKENLENS_ROOT: fileURLToPath(new URL(".", import.meta.url)) }
+  });
+  child.stdin.on("error", () => {
+  });
+  child.stdout.setEncoding("utf8");
+  child.stdin.end(JSON.stringify(body));
+  return child;
+}
 async function readTelemetry(operation, request = {}) {
   const body = operation === "thread" ? { operation, thread_id: request.thread_id } : { operation, request };
   const key = JSON.stringify(body);
   if (pending.has(key)) return pending.get(key);
   const execute2 = () => new Promise((resolve2, reject) => {
-    const bundled = existsSync(engine) && !process.env.TOKENLENS_PYTHON;
-    const child = spawn(bundled ? fileURLToPath(engine) : process.env.TOKENLENS_PYTHON || "python3", bundled ? [] : [fileURLToPath(script)], {
-      stdio: ["pipe", "pipe", "ignore"],
-      env: { ...process.env, TOKENLENS_ROOT: fileURLToPath(new URL(".", import.meta.url)) }
-    });
+    const child = startTelemetry(body);
     let output2 = "", settled = false;
     const fail2 = (message) => {
       if (!settled) {
@@ -38755,8 +38790,6 @@ async function readTelemetry(operation, request = {}) {
       clearTimeout(timer);
       fail2("\u672C\u5730\u8BA1\u6570\u5F15\u64CE\u672A\u80FD\u542F\u52A8\uFF0C\u8BF7\u68C0\u67E5\u5B8C\u6574\u8FD0\u884C\u5305\u3002");
     });
-    child.stdin.on("error", () => {
-    });
     child.on("close", (code) => {
       clearTimeout(timer);
       if (settled) return;
@@ -38769,11 +38802,13 @@ async function readTelemetry(operation, request = {}) {
         fail2(error62 instanceof SyntaxError ? "\u672C\u5730\u8BA1\u6570\u5F15\u64CE\u6CA1\u6709\u8FD4\u56DE\u6709\u6548 JSON\u3002" : error62.message);
       }
     });
-    child.stdin.end(JSON.stringify(body));
   });
-  const running = telemetryQueue.then(execute2, execute2).finally(() => pending.delete(key));
-  telemetryQueue = running.catch(() => {
-  });
+  const ledger = operation === "cloud" ? "cloud" : operation === "thread" || request.conversationId || request._identityThread ? "thread" : "account";
+  const queue = queues.get(ledger) || Promise.resolve();
+  const running = queue.then(execute2, execute2).finally(() => pending.delete(key));
+  queues.set(ledger, running.then(() => {
+  }, () => {
+  }));
   pending.set(key, running);
   return running;
 }
@@ -38815,18 +38850,18 @@ var CODEX_CANDIDATES = Object.freeze([
   "/usr/local/bin/codex",
   "/opt/homebrew/bin/codex"
 ]);
-async function readCodexAppServer({
+async function withCodexAppServer({
   executable,
   spawnProcess = spawn2,
-  timeoutMs = 2e4,
-  clock = Date.now
-} = {}) {
+  timeoutMs = 2e4
+} = {}, read) {
   const child = spawnProcess(executable, [...CODEX_QUOTA_ARGS], {
     cwd: tmpdir(),
     stdio: ["pipe", "pipe", "ignore"],
     windowsHide: true
   });
   let id2 = 0, buffer = "", totalBytes = 0, ended = false;
+  child.stdout.setEncoding("utf8");
   const deadline = Date.now() + timeoutMs;
   const pending2 = /* @__PURE__ */ new Map();
   const fail2 = (code) => {
@@ -38847,7 +38882,7 @@ async function readCodexAppServer({
       child.kill("SIGKILL");
       return;
     }
-    buffer += chunk.toString();
+    buffer += chunk;
     for (; ; ) {
       const index = buffer.indexOf("\n");
       if (index < 0) break;
@@ -38885,8 +38920,30 @@ async function readCodexAppServer({
     });
   }
   try {
-    await call("initialize", { clientInfo: { name: "tokenlens-quota", version: "0.5.10" }, capabilities: { experimentalApi: true } });
+    await call("initialize", { clientInfo: { name: "gauge", version: plugin_default.version }, capabilities: { experimentalApi: true } });
     child.stdin.write(JSON.stringify({ method: "initialized" }) + "\n");
+    return await read(call);
+  } finally {
+    fail2("provider_closed");
+    child.stdin.end();
+    if (child.exitCode === null && child.signalCode == null) {
+      child.kill("SIGTERM");
+      await new Promise((resolve2) => {
+        const timer = setTimeout(() => {
+          child.kill("SIGKILL");
+          resolve2();
+        }, 1e3);
+        child.once("close", () => {
+          clearTimeout(timer);
+          resolve2();
+        });
+      });
+    }
+  }
+}
+function readCodexAppServer(options = {}) {
+  const { clock = Date.now } = options;
+  return withCodexAppServer(options, async (call) => {
     const auth = await call("account/read", { refreshToken: false });
     if (!auth?.account || auth.account.type !== "chatgpt") return {
       status: "unavailable",
@@ -38907,23 +38964,23 @@ async function readCodexAppServer({
       rateLimits: limits?.rateLimits ?? null,
       rateLimitsByLimitId: limits?.rateLimitsByLimitId ?? null
     };
-  } finally {
-    fail2("provider_closed");
-    child.stdin.end();
-    if (child.exitCode === null) {
-      child.kill("SIGTERM");
-      await new Promise((resolve2) => {
-        const timer = setTimeout(() => {
-          child.kill("SIGKILL");
-          resolve2();
-        }, 1e3);
-        child.once("close", () => {
-          clearTimeout(timer);
-          resolve2();
-        });
-      });
+  });
+}
+async function findCodexExecutable({
+  executable,
+  candidates = CODEX_CANDIDATES,
+  path = process.env.PATH ?? "",
+  canExecute = (candidate) => access(candidate, constants2.X_OK)
+} = {}) {
+  if (executable) return executable;
+  for (const candidate of [...candidates, ...path.split(delimiter).filter(Boolean).map((dir) => join(dir, "codex"))]) {
+    try {
+      await canExecute(candidate);
+      return candidate;
+    } catch {
     }
   }
+  return null;
 }
 function createCodexQuotaProvider({
   executable,
@@ -38940,17 +38997,7 @@ function createCodexQuotaProvider({
     if (cached2 && clock() - cached2.at >= 0 && clock() - cached2.at < cacheMs) return cached2.value;
     if (inFlight) return inFlight;
     inFlight = (async () => {
-      let selected = executable;
-      if (!selected) {
-        for (const candidate of [...candidates, ...path.split(delimiter).filter(Boolean).map((dir) => join(dir, "codex"))]) {
-          try {
-            await canExecute(candidate);
-            selected = candidate;
-            break;
-          } catch {
-          }
-        }
-      }
+      const selected = await findCodexExecutable({ executable, candidates, path, canExecute });
       if (!selected) return { status: "unsupported", source: "codex-app-server", reason: "codex_cli_not_installed" };
       try {
         const value = await rpc({ executable: selected, timeoutMs, clock });
@@ -39695,7 +39742,7 @@ var normalizeRequest = (args) => {
   }
   return value;
 };
-function createIntegration({ readAccount, readThread, readQuota, estimateCapacity, normalizeCycleUsage = accountUsageFromLedger, dataDir = pluginDataDir(), now = () => /* @__PURE__ */ new Date(), quotaIdentity = () => null }) {
+function createIntegration({ readAccount, readThread, readQuota, readPeriods, estimateCapacity, normalizeCycleUsage = accountUsageFromLedger, dataDir = pluginDataDir(), now = () => /* @__PURE__ */ new Date(), quotaIdentity = () => null }) {
   let quotaPromise, quotaExpires = 0, quotaIdentityKey;
   async function quotaSnapshot() {
     const identity3 = quotaIdentity();
@@ -39722,7 +39769,7 @@ function createIntegration({ readAccount, readThread, readQuota, estimateCapacit
       request.exportFormat = request.export;
       delete request.export;
     }
-    request.timezone ||= "Asia/Shanghai";
+    request.timezone ||= Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
     const raw = await readAccount(request);
     const total = raw.total || {};
     const cost = (row) => ({
@@ -39762,13 +39809,13 @@ function createIntegration({ readAccount, readThread, readQuota, estimateCapacit
     const selected = requestThread(args, extra);
     if (!selected) return null;
     const request = normalizeRequest(args);
-    const inventory = await account({ threadId: selected.id });
+    const inventory = await account({ threadId: selected.id, _identityThread: selected.id });
     const row = inventory.conversations?.find((row2) => (row2.threadId || row2.id) === selected.id);
     if (!row) throw new Error("\u6CA1\u6709\u627E\u5230\u6240\u9009\u5BF9\u8BDD\u7684\u672C\u5730\u8EAB\u4EFD\u8BB0\u5F55\u3002");
     if (row.issues?.some((issue2) => /conflicting-session|lineage-cycle/.test(issue2))) throw new Error("\u5BF9\u8BDD\u8EAB\u4EFD\u6216\u5F52\u5C5E\u5B58\u5728\u51B2\u7A81\uFF0C\u65E0\u6CD5\u7ED1\u5B9A\u9884\u7B97\u3002");
     let owner = row;
     if (row.parentThreadId && row.rootThreadId && row.rootThreadId !== row.threadId) {
-      const rootInventory = await account({ threadId: row.rootThreadId });
+      const rootInventory = await account({ threadId: row.rootThreadId, _identityThread: row.rootThreadId });
       const root = rootInventory.conversations.find((item) => item.threadId === row.rootThreadId);
       if (root && !root.issues?.some((issue2) => /conflict|lineage/.test(issue2))) owner = root;
     }
@@ -39778,10 +39825,10 @@ function createIntegration({ readAccount, readThread, readQuota, estimateCapacit
     return { threadId: selected.id, accountId };
   }
   async function resolveLineage({ accountId, threadId }) {
-    const inventory = await account({ threadId });
+    const inventory = await account({ threadId, _identityThread: threadId });
     const row = inventory.conversations?.find((row2) => (row2.threadId || row2.id) === threadId);
     if (!row?.issues?.some((issue2) => /conflict|lineage/.test(issue2)) && row?.parentThreadId && row.rootThreadId && row.relationship === "subagent") {
-      const root = (await account({ threadId: row.rootThreadId })).conversations.find((item) => item.threadId === row.rootThreadId);
+      const root = (await account({ threadId: row.rootThreadId, _identityThread: row.rootThreadId })).conversations.find((item) => item.threadId === row.rootThreadId);
       if (!root || (root.accountId || "local-unattributed") !== accountId || root.issues?.some((issue2) => /conflict|lineage/.test(issue2))) return null;
       return { rootThreadId: row.rootThreadId, relationship: "subagent", verified: true };
     }
@@ -39835,6 +39882,7 @@ function createIntegration({ readAccount, readThread, readQuota, estimateCapacit
       scanComplete: c.localScanComplete === true,
       unpricedRequests: t.unpricedRequests,
       estimatedTierRequests: t.estimatedTierRequests,
+      defaultWriteTokens: t.defaultWriteTokens,
       byServiceTier: ledger.byServiceTier,
       coverageComplete: false,
       accountIdentityStatus: ledger.accountStatus,
@@ -39843,29 +39891,41 @@ function createIntegration({ readAccount, readThread, readQuota, estimateCapacit
   }
   async function quota(args = {}) {
     const at = now();
-    const day2 = at.toLocaleDateString("sv-SE", { timeZone: "Asia/Shanghai" });
-    const todayStart = Date.parse(day2 + "T00:00:00+08:00");
-    const endAt = at.toISOString(), todayRequest = { startAt: new Date(todayStart).toISOString(), endAt }, historyRequest = { startAt: new Date(todayStart - 29 * 864e5).toISOString(), endAt };
-    const recent = Promise.allSettled([account(todayRequest), account(historyRequest)]);
+    const todayStart = new Date(at);
+    todayStart.setHours(0, 0, 0, 0);
+    const monthStart = new Date(todayStart);
+    monthStart.setDate(monthStart.getDate() - 29);
+    const endAt = at.toISOString(), todayRequest = { startAt: todayStart.toISOString(), endAt }, historyRequest = { startAt: monthStart.toISOString(), endAt };
     const snapshot = await quotaSnapshot();
     const official = selectWeeklyWindow(snapshot, args.limitId || args.poolId).weekly;
     const accountId = snapshot.account?.accountId || snapshot.accountId || null;
     const poolId = args.limitId || args.poolId || official?.poolId;
     const cycleQuery = ledgerRequestForQuota(snapshot, { poolId });
-    let cycleUsage = null;
-    if (cycleQuery.request) cycleUsage = await account(cycleQuery.request);
+    const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+    const requests = [todayRequest, historyRequest, ...cycleQuery.request ? [cycleQuery.request] : []].map((r) => ({ ...r, timezone }));
+    let ledgers;
+    if (readPeriods && todayStart < at) {
+      try {
+        ledgers = await readPeriods(requests);
+      } catch {
+      }
+    }
+    if (!Array.isArray(ledgers) || ledgers.length !== requests.length) {
+      const reads = await Promise.allSettled(requests.map((r) => account({ ...r, _summaryOnly: true })));
+      ledgers = reads.map((r) => r.status === "fulfilled" ? r.value : null);
+    }
+    const cycleUsage = ledgers[2] ?? null;
     const estimateInput = cycleUsage && normalizeCycleUsage(cycleUsage, { request: cycleQuery.request });
     const requestedAccount = normalizeRequest(args).accountId;
     const scopedQuota = requestedAccount && requestedAccount !== accountId ? { ...snapshot, qualityReasons: [...snapshot.qualityReasons || [], { code: "account_identity_mismatch", severity: "blocker" }] } : snapshot;
     const rawEstimate = estimateCapacity({ accountUsage: estimateInput, quota: scopedQuota, poolId });
     const currentWindow = observedSummary(cycleUsage, official?.period || null);
-    const observations = await recent;
-    const today = observedSummary(observations[0].status === "fulfilled" ? observations[0].value : null, todayRequest), last30Days = observedSummary(observations[1].status === "fulfilled" ? observations[1].value : null, historyRequest);
+    const today = observedSummary(ledgers[0], todayRequest), last30Days = observedSummary(ledgers[1], historyRequest);
     const costSummary = {
       source: "codex-local-ledger",
       sourceLabel: "Gauge \xB7 Codex \u672C\u5730\u8BB0\u5F55",
       scope: "discoverable-local-telemetry",
-      bucketTimeZone: "Asia/Shanghai",
+      bucketTimeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
       updatedAt: endAt,
       today,
       last30Days,
@@ -39924,14 +39984,14 @@ function createIntegration({ readAccount, readThread, readQuota, estimateCapacit
     if (args.enabled === false) {
       const selected = requestThread(args, extra);
       if (!selected) return needsThreadResult();
-      const { readFile: readFile2 } = await import("node:fs/promises");
-      let store;
+      const { readFile: readFile3 } = await import("node:fs/promises");
+      let store2;
       try {
-        store = JSON.parse(await readFile2(join3(dataDir, "budgets-v1.json"), "utf8"));
+        store2 = JSON.parse(await readFile3(join3(dataDir, "budgets-v1.json"), "utf8"));
       } catch (error62) {
         if (error62.code !== "ENOENT") throw error62;
       }
-      const saved = Object.values(store?.budgets || {}).filter((row) => row.threadId === selected.id);
+      const saved = Object.values(store2?.budgets || {}).filter((row) => row.threadId === selected.id);
       if (saved.length) {
         let result;
         for (const record2 of saved) result = await budgets.disableBudget({ accountId: record2.accountId, threadId: record2.threadId });
@@ -39965,14 +40025,14 @@ function createIntegration({ readAccount, readThread, readQuota, estimateCapacit
   async function overview(args = {}) {
     const accountId = normalizeRequest(args).accountId;
     if (!accountId) {
-      const { readFile: readFile2 } = await import("node:fs/promises");
-      let store;
+      const { readFile: readFile3 } = await import("node:fs/promises");
+      let store2;
       try {
-        store = JSON.parse(await readFile2(join3(dataDir, "budgets-v1.json"), "utf8"));
+        store2 = JSON.parse(await readFile3(join3(dataDir, "budgets-v1.json"), "utf8"));
       } catch (error62) {
         if (error62.code !== "ENOENT") throw error62;
       }
-      const ids = [...new Set(Object.values(store?.budgets || {}).filter((row) => row.enabled).map((row) => row.accountId))];
+      const ids = [...new Set(Object.values(store2?.budgets || {}).filter((row) => row.enabled).map((row) => row.accountId))];
       const results = await Promise.all(ids.map((id2) => budgets.getOverview({ accountId: id2 })));
       const items = results.flatMap((result2) => result2.budgets.map(budgetView));
       return {
@@ -39999,13 +40059,20 @@ import { join as join4, resolve } from "node:path";
 import { homedir as homedir2 } from "node:os";
 import { createHash as createHash3, randomUUID as randomUUID2 } from "node:crypto";
 var digest = (value) => createHash3("sha256").update(value).digest("hex");
-var day = (value) => new Date(value).toLocaleDateString("sv-SE", { timeZone: "Asia/Shanghai" });
-function createPanelSnapshot({ dataDir, codexHome = process.env.CODEX_HOME || join4(homedir2(), ".codex"), now = Date.now, version: version2 = 1 }) {
-  const file2 = join4(dataDir, `panel-snapshot-v${version2}.json`), lock = file2 + ".lock";
+var day = (value) => new Date(value).toLocaleDateString("sv-SE");
+function createPanelSnapshot({ dataDir, codexHome = process.env.CODEX_HOME || join4(homedir2(), ".codex"), now = Date.now, version: version3 = 1 }) {
+  const file2 = join4(dataDir, `panel-snapshot-v${version3}.json`), lock = file2 + ".lock";
   function identity3() {
     try {
       const raw = readFileSync(join4(codexHome, "auth.json"), "utf8"), auth = JSON.parse(raw);
-      return digest(JSON.stringify([resolve(codexHome), auth.auth_mode, auth.tokens?.account_id || digest(raw)]));
+      const tokens = auth.tokens;
+      let subject;
+      try {
+        const claims = JSON.parse(Buffer.from((tokens.id_token || tokens.access_token).split(".")[1], "base64url"));
+        subject = claims["https://api.openai.com/auth"]?.chatgpt_user_id || claims.sub;
+      } catch {
+      }
+      return digest(JSON.stringify([resolve(codexHome), auth.auth_mode, tokens?.account_id, subject || digest(raw)]));
     } catch (error62) {
       return error62.code === "ENOENT" ? digest(resolve(codexHome) + ":logged-out") : null;
     }
@@ -40014,7 +40081,7 @@ function createPanelSnapshot({ dataDir, codexHome = process.env.CODEX_HOME || jo
     try {
       if (statSync(file2).size > 16 * 1024 * 1024) return null;
       const snapshot = JSON.parse(readFileSync(file2, "utf8"));
-      if (!identity3() || snapshot.identity !== identity3() || snapshot.schema !== version2 || !Number.isFinite(snapshot.savedAt) || now() - snapshot.savedAt > 7 * 864e5 || snapshot.savedAt > now()) return null;
+      if (!identity3() || snapshot.identity !== identity3() || snapshot.schema !== version3 || !Number.isFinite(snapshot.savedAt) || now() - snapshot.savedAt > 7 * 864e5 || snapshot.savedAt > now()) return null;
       return snapshot;
     } catch {
       return null;
@@ -40028,15 +40095,24 @@ function createPanelSnapshot({ dataDir, codexHome = process.env.CODEX_HOME || jo
       const result = { savedAt: snapshot.savedAt, accountUsage: snapshot.accountUsage, quota: snapshot.quota };
       if (result.quota) {
         const q = result.quota, end = Date.parse(q.weekly?.period?.endAt);
-        if (!Number.isFinite(end) || end <= now()) {
+        const expired = !Number.isFinite(end) || end <= now();
+        if (expired) {
           q.weekly = null;
           q.estimate = null;
           q.pools = [];
-          if (q.costs) q.costs.currentWindow = null;
         }
-        if (q.costs && day(q.costs.updatedAt) !== day(now())) {
-          q.costs.today = null;
-          q.costs.last30Days = null;
+        for (const costs of [q.costs, q.costSummary]) {
+          if (!costs) continue;
+          if (expired) {
+            costs.currentWindow = null;
+            costs.currentCycle = null;
+            costs.cycle = null;
+          }
+          if (day(costs.updatedAt) !== day(now()) || costs.bucketTimeZone && costs.bucketTimeZone !== Intl.DateTimeFormat().resolvedOptions().timeZone) {
+            costs.today = null;
+            costs.last30Days = null;
+            if (costs.history) costs.history.last30Days = null;
+          }
         }
       }
       return result;
@@ -40063,7 +40139,7 @@ function createPanelSnapshot({ dataDir, codexHome = process.env.CODEX_HOME || jo
           }
         }
         if (fd === void 0 || token !== identity3()) return;
-        const snapshot = load() || { schema: version2, identity: token, revisions: {} };
+        const snapshot = load() || { schema: version3, identity: token, revisions: {} };
         if ((snapshot.revisions?.[key] || 0) > startedAt) return;
         const stored = { ...value };
         if (key === "quota") delete stored.cycleUsage;
@@ -40148,14 +40224,14 @@ function createUpdateService({ repository, currentVersion, dataDir, fetchImpl = 
     }
   }
   function view(value, stale = false) {
-    const version2 = value.manifest.version;
+    const version3 = value.manifest.version;
     return {
-      status: compareVersions(version2, currentVersion) > 0 ? "available" : "current",
+      status: compareVersions(version3, currentVersion) > 0 ? "available" : "current",
       currentVersion,
-      latestVersion: version2,
+      latestVersion: version3,
       checkedAt: new Date(value.checkedAt).toISOString(),
       stale,
-      releaseUrl: `${origin}/releases/tag/v${version2}`,
+      releaseUrl: `${origin}/releases/tag/v${version3}`,
       installUrl: `https://raw.githubusercontent.com/${repository}/main/INSTALL.md`
     };
   }
@@ -40195,9 +40271,9 @@ function createUpdateService({ repository, currentVersion, dataDir, fetchImpl = 
     })();
     return pending2;
   }
-  return { check: check2, async release(version2) {
+  return { check: check2, async release(version3) {
     const status = await check2({ force: true });
-    if (status.status !== "available" || status.stale || status.latestVersion !== version2) throw new Error("\u7248\u672C\u4FE1\u606F\u5DF2\u53D8\u5316\u6216\u6682\u4E0D\u53EF\u7528\uFF0C\u8BF7\u91CD\u65B0\u68C0\u67E5\u66F4\u65B0\u3002");
+    if (status.status !== "available" || status.stale || status.latestVersion !== version3) throw new Error("\u7248\u672C\u4FE1\u606F\u5DF2\u53D8\u5316\u6216\u6682\u4E0D\u53EF\u7528\uFF0C\u8BF7\u91CD\u65B0\u68C0\u67E5\u66F4\u65B0\u3002");
     return { ...memory.manifest };
   } };
 }
@@ -40209,7 +40285,7 @@ import { createHash as createHash4 } from "node:crypto";
 import { existsSync as existsSync2, readFileSync as readFileSync3 } from "node:fs";
 import { mkdtemp, rm, open as open3 } from "node:fs/promises";
 import { tmpdir as tmpdir2 } from "node:os";
-import { join as join6 } from "node:path";
+import { dirname, isAbsolute, join as join6 } from "node:path";
 var execute = promisify(execFile);
 var fail = (message) => {
   throw new Error(message);
@@ -40225,37 +40301,47 @@ function createReleaseInstaller({
   env = process.env
 } = {}) {
   let pending2, state = { status: "idle" };
-  async function install(version2) {
+  async function install(version3) {
     if (pending2) return pending2;
     if (platform !== "darwin" || arch !== "arm64") fail("\u4E00\u952E\u66F4\u65B0\u76EE\u524D\u652F\u6301 Apple Silicon Mac\u3002");
     if (!/^[A-Za-z0-9][A-Za-z0-9-]*\/[A-Za-z0-9][A-Za-z0-9._-]*$/.test(repository)) fail("\u66F4\u65B0\u6765\u6E90\u65E0\u6548\u3002");
-    if (compareVersions(version2, currentVersion) <= 0) fail("\u8BF7\u9009\u62E9\u6BD4\u5F53\u524D\u7248\u672C\u66F4\u65B0\u7684\u53D1\u884C\u7248\u3002");
-    pending2 = perform(version2).finally(() => {
+    if (compareVersions(version3, currentVersion) <= 0) fail("\u8BF7\u9009\u62E9\u6BD4\u5F53\u524D\u7248\u672C\u66F4\u65B0\u7684\u53D1\u884C\u7248\u3002");
+    pending2 = perform(version3).finally(() => {
       pending2 = null;
     });
     return pending2;
   }
-  async function perform(version2) {
+  async function perform(version3) {
     const candidates = [
       env.TOKENLENS_CODEX,
       ...["/Applications", join6(env.HOME || "", "Applications")].flatMap((root) => ["Codex", "ChatGPT"].map((app) => join6(root, app + ".app/Contents/Resources/codex-cli/bin/codex")))
     ];
     const cli = candidates.find((path) => path && existsSync2(path));
     if (!cli) fail("\u672A\u627E\u5230\u5BA2\u6237\u7AEF\u5185\u7F6E\u5B89\u88C5\u7A0B\u5E8F\uFF0C\u8BF7\u66F4\u65B0 Codex \u5BA2\u6237\u7AEF\u540E\u91CD\u8BD5\u3002");
-    const list = async () => JSON.parse((await run(cli, ["plugin", "marketplace", "list", "--json"])).stdout).marketplaces;
-    const source = (await list()).find((row) => row.name === "tokenlens-local");
+    async function gaugeSource() {
+      const result = JSON.parse((await run(cli, ["plugin", "list", "--marketplace", "tokenlens-local", "--json"])).stdout);
+      const rows = [...result.installed || [], ...result.available || []];
+      if (rows.some((r) => r.name !== "tokenlens-prototype" || r.marketplaceName && r.marketplaceName !== "tokenlens-local"))
+        fail("\u73B0\u6709\u6765\u6E90\u5305\u542B\u5176\u4ED6\u63D2\u4EF6\uFF0C\u65E0\u6CD5\u81EA\u52A8\u66F4\u65B0\u3002");
+      const row = rows[0], ref = row?.marketplaceSource;
+      const root = ref?.sourceType === "local" ? ref.source : ref?.sourceType === "git" && row.source?.path ? dirname(row.source.path) : null;
+      if (root && isAbsolute(root)) return { root, marketplaceSource: ref };
+      const all = JSON.parse((await run(cli, ["plugin", "marketplace", "list", "--json"])).stdout);
+      return all.marketplaces.find((candidate) => candidate.name === "tokenlens-local");
+    }
+    const source = await gaugeSource();
     if (!source?.root) fail("\u672A\u627E\u5230\u73B0\u6709 Gauge \u6765\u6E90\uFF0C\u8BF7\u901A\u8FC7\u5B89\u88C5\u8BF4\u660E\u4FEE\u590D\u3002");
     const catalog = JSON.parse(readFileSync3(join6(source.root, ".agents/plugins/marketplace.json"), "utf8"));
     if (catalog.name !== "tokenlens-local" || catalog.plugins?.length !== 1 || catalog.plugins[0].name !== "tokenlens-prototype") fail("\u73B0\u6709\u6765\u6E90\u5305\u542B\u5176\u4ED6\u63D2\u4EF6\uFF0C\u65E0\u6CD5\u81EA\u52A8\u66F4\u65B0\u3002");
-    const manifest = await updates2.release(version2);
-    if (manifest.version !== version2 || manifest.product !== "Gauge" || manifest.platform !== "darwin-arm64" || manifest.asset !== "Gauge-mac-arm64.zip" || !/^[a-f0-9]{64}$/.test(manifest.sha256)) fail("\u53D1\u884C\u4FE1\u606F\u65E0\u6548\u3002");
+    const manifest = await updates2.release(version3);
+    if (manifest.version !== version3 || manifest.product !== "Gauge" || manifest.platform !== "darwin-arm64" || manifest.asset !== "Gauge-mac-arm64.zip" || !/^[a-f0-9]{64}$/.test(manifest.sha256)) fail("\u53D1\u884C\u4FE1\u606F\u65E0\u6548\u3002");
     if (source.marketplaceSource?.sourceType === "git") {
       const origin = (await run("/usr/bin/git", ["-C", source.root, "remote", "get-url", "origin"])).stdout.trim().replace(/\.git$/, "");
       if (![`https://github.com/${repository}`, `git@github.com:${repository}`].includes(origin)) fail("Git \u6765\u6E90\u4E0E\u5B98\u65B9 Gauge \u4ED3\u5E93\u4E0D\u7B26\u3002");
       await run(cli, ["plugin", "marketplace", "upgrade", "tokenlens-local"]);
-      const refreshed = (await list()).find((row) => row.name === "tokenlens-local");
+      const refreshed = await gaugeSource();
       const actual = JSON.parse(readFileSync3(join6(refreshed.root, "plugin/.codex-plugin/plugin.json"), "utf8"));
-      if (actual.version !== version2) fail("Git \u6765\u6E90\u53EF\u80FD\u56FA\u5B9A\u5728\u65E7\u7248\u672C\uFF0C\u8BF7\u8C03\u6574\u6765\u6E90\u7248\u672C\u540E\u91CD\u8BD5\u3002");
+      if (actual.version !== version3) fail("Git \u6765\u6E90\u53EF\u80FD\u56FA\u5B9A\u5728\u65E7\u7248\u672C\uFF0C\u8BF7\u8C03\u6574\u6765\u6E90\u7248\u672C\u540E\u91CD\u8BD5\u3002");
       await run(cli, ["plugin", "add", "tokenlens-prototype@tokenlens-local"]);
     } else if (source.marketplaceSource?.sourceType === "local") {
       const temp = await mkdtemp(join6(tmpdir2(), "gauge-update-"));
@@ -40264,7 +40350,7 @@ function createReleaseInstaller({
         const controller = new AbortController(), timer = setTimeout(() => controller.abort(), 18e4);
         const digest2 = createHash4("sha256");
         try {
-          const response = await fetchImpl(`https://github.com/${repository}/releases/download/v${version2}/${manifest.asset}`, { signal: controller.signal });
+          const response = await fetchImpl(`https://github.com/${repository}/releases/download/v${version3}/${manifest.asset}`, { signal: controller.signal });
           if (!response.ok || !response.body) fail("\u65B0\u7248\u4E0B\u8F7D\u5931\u8D25\uFF0C\u8BF7\u91CD\u8BD5\u3002");
           const file2 = await open3(archive, "wx", 384);
           try {
@@ -40285,48 +40371,1785 @@ function createReleaseInstaller({
           clearTimeout(timer);
         }
         if (digest2.digest("hex") !== manifest.sha256) fail("\u4E0B\u8F7D\u6821\u9A8C\u5931\u8D25\uFF0C\u5F53\u524D\u5B89\u88C5\u672A\u6539\u52A8\uFF0C\u8BF7\u91CD\u8BD5\u3002");
-        const name = `Gauge-${version2}-mac-arm64`;
+        const name = `Gauge-${version3}-mac-arm64`;
         const entries = (await run("/usr/bin/unzip", ["-Z1", archive])).stdout.trim().split("\n");
         if (!entries.length || entries.some((path) => !path.startsWith(name + "/") || path.includes("\\") || path.split("/").some((part) => part === ".." || part === "."))) fail("\u5B89\u88C5\u5305\u8DEF\u5F84\u65E0\u6548\u3002");
         await run("/usr/bin/unzip", ["-q", archive, "-d", join6(temp, "unpacked")]);
         const payload = join6(temp, "unpacked", name);
         const identity3 = JSON.parse(readFileSync3(join6(payload, "plugin/.codex-plugin/plugin.json"), "utf8"));
-        if (identity3.name !== "tokenlens-prototype" || identity3.interface?.displayName !== "Gauge" || identity3.version !== version2) fail("\u5B89\u88C5\u5305\u8EAB\u4EFD\u4E0D\u5339\u914D\u3002");
+        if (identity3.name !== "tokenlens-prototype" || identity3.interface?.displayName !== "Gauge" || identity3.version !== version3) fail("\u5B89\u88C5\u5305\u8EAB\u4EFD\u4E0D\u5339\u914D\u3002");
         await run("/bin/bash", [join6(payload, "Update.command")], { env: { ...env, TOKENLENS_CODEX: cli, TOKENLENS_NO_PAUSE: "1" } });
       } finally {
         await rm(temp, { recursive: true, force: true });
       }
     } else fail("\u6B64\u5B89\u88C5\u6765\u6E90\u6682\u4E0D\u652F\u6301\u4E00\u952E\u66F4\u65B0\uFF0C\u8BF7\u4F7F\u7528\u66F4\u65B0\u8BF4\u660E\u3002");
     const installed = JSON.parse((await run(cli, ["plugin", "list", "--marketplace", "tokenlens-local", "--json"])).stdout).installed;
-    if (!installed?.some((row) => row.name === "tokenlens-prototype" && row.version === version2 && row.enabled === true)) fail("\u5B89\u88C5\u72B6\u6001\u5C1A\u672A\u786E\u8BA4\uFF0C\u8BF7\u91CD\u8BD5\u6216\u91CD\u65B0\u6253\u5F00\u5BA2\u6237\u7AEF\u68C0\u67E5\u3002");
-    return { status: "installed", version: version2, restartRequired: true };
+    if (!installed?.some((row) => row.name === "tokenlens-prototype" && row.version === version3 && row.enabled === true)) fail("\u5B89\u88C5\u72B6\u6001\u5C1A\u672A\u786E\u8BA4\uFF0C\u8BF7\u91CD\u8BD5\u6216\u91CD\u65B0\u6253\u5F00\u5BA2\u6237\u7AEF\u68C0\u67E5\u3002");
+    return { status: "installed", version: version3, restartRequired: true };
   }
-  return { install, status: () => ({ ...state }), start(version2) {
-    if (state.status === "installing" || state.status === "installed" && state.version === version2) return { ...state };
-    state = { status: "installing", version: version2 };
-    void install(version2).then((result) => {
+  return { install, status: () => ({ ...state }), start(version3) {
+    if (state.status === "installing" || state.status === "installed" && state.version === version3) return { ...state };
+    state = { status: "installing", version: version3 };
+    void install(version3).then((result) => {
       state = result;
     }, () => {
-      state = { status: "failed", version: version2, message: "\u66F4\u65B0\u672A\u5B8C\u6210\uFF0C\u8BF7\u68C0\u67E5\u7F51\u7EDC\u548C\u5B89\u88C5\u6765\u6E90\u540E\u91CD\u8BD5\u3002\u73B0\u6709\u672C\u5730\u7248\u672C\u5728\u5B89\u88C5\u5931\u8D25\u65F6\u4F1A\u6062\u590D\u3002" };
+      state = { status: "failed", version: version3, message: "\u66F4\u65B0\u672A\u5B8C\u6210\uFF0C\u8BF7\u68C0\u67E5\u7F51\u7EDC\u548C\u5B89\u88C5\u6765\u6E90\u540E\u91CD\u8BD5\u3002\u73B0\u6709\u672C\u5730\u7248\u672C\u5728\u5B89\u88C5\u5931\u8D25\u65F6\u4F1A\u6062\u590D\u3002" };
     });
     return { ...state };
   } };
 }
 
+// src/official-usage.mjs
+var count = (value) => Number.isSafeInteger(value) && value >= 0 ? value : null;
+var decimal = (value) => {
+  const micros2 = count(value);
+  return micros2 === null ? null : micros2 / 1e6;
+};
+var label = (value) => typeof value === "string" ? value.slice(0, 120) : null;
+function normalizeOfficialUsage(response, threadId) {
+  if (threadId) {
+    const usage = response?.threadUsage;
+    if (usage?.threadId !== threadId) return { status: "not_reported" };
+    return {
+      status: "available",
+      threadId,
+      nativeUsd: decimal(usage.nativeUsageUsdMicros),
+      estimatedUsd: decimal(usage.estimatedUsageUsdMicros),
+      estimatedCredits: decimal(usage.estimatedUsageCreditsMicros),
+      groups: (Array.isArray(usage.groups) ? usage.groups : []).map((group) => ({
+        model: label(group?.model),
+        speed: label(group?.speed),
+        reasoningEffort: label(group?.reasoningEffort),
+        inputTokens: count(group?.inputTokens),
+        cachedInputTokens: count(group?.cachedInputTokens),
+        outputTokens: count(group?.outputTokens),
+        totalTokens: count(group?.totalTokens),
+        estimatedCredits: decimal(group?.estimatedUsageCreditsMicros)
+      }))
+    };
+  }
+  const lifetimeTokens = count(response?.summary?.lifetimeTokens);
+  const daily = /* @__PURE__ */ new Map();
+  for (const row of Array.isArray(response?.dailyUsageBuckets) ? response.dailyUsageBuckets : []) {
+    const day2 = row?.startDate;
+    const tokens = count(row?.tokens);
+    if (typeof day2 === "string" && /^\d{4}-\d{2}-\d{2}$/.test(day2) && tokens !== null) daily.set(day2, tokens);
+  }
+  return {
+    status: lifetimeTokens !== null || daily.size ? "available" : "not_reported",
+    lifetimeTokens,
+    daily: [...daily].sort(([a], [b]) => a.localeCompare(b)).map(([day2, tokens]) => ({ day: day2, tokens }))
+  };
+}
+function createOfficialUsageReader({ identity: identity3, discover = findCodexExecutable, connect = withCodexAppServer, now = Date.now } = {}) {
+  let accountToken, cache = /* @__PURE__ */ new Map();
+  return async function readOfficialUsage2({ threadId, force = false } = {}) {
+    const token = identity3?.();
+    if (token !== accountToken || !token) {
+      accountToken = token;
+      cache = /* @__PURE__ */ new Map();
+    }
+    const entries = cache;
+    const key = threadId ?? "";
+    const existing = entries.get(key);
+    if (existing?.pending || !force && existing && existing.expiresAt > now()) return existing.result;
+    if (entries.size >= 32) entries.delete(entries.keys().next().value);
+    const entry = { pending: true };
+    entry.result = (async () => {
+      try {
+        const executable = await discover();
+        if (!executable) return { status: "unavailable" };
+        const response = await connect({ executable }, async (call) => {
+          const auth = await call("account/read", { refreshToken: false });
+          if (auth?.account?.type !== "chatgpt") return null;
+          return call("account/usage/read", threadId ? { threadId } : {});
+        });
+        if (!response || token !== identity3?.()) return { status: "unavailable" };
+        return normalizeOfficialUsage(response, threadId);
+      } catch {
+        return { status: "unavailable" };
+      }
+    })();
+    entries.set(key, entry);
+    const value = await entry.result;
+    entry.pending = false;
+    entry.expiresAt = now() + (value.status === "unavailable" ? 15e3 : 6e4);
+    return value;
+  };
+}
+
+// src/turn-search.mjs
+function turnSearchText(entries, turnId) {
+  for (const entry of entries ?? []) {
+    if (entry.turnId !== turnId || entry.item?.type !== "userMessage") continue;
+    for (const part of entry.item.content ?? []) {
+      if (part.type !== "text" || typeof part.text !== "string") continue;
+      const text = part.text.replace(/<environment_context\b[^>]*>[\s\S]*?<\/environment_context>/gi, "");
+      for (const raw of text.split(/\r?\n/)) {
+        const line = raw.trim();
+        if (!line || /^<\/?(?:environment_context|user_query)\b/i.test(line)) continue;
+        return [...line].slice(0, 70).join("").trimEnd();
+      }
+    }
+  }
+  return null;
+}
+async function readTurnSearch({ threadId, turnId, discover = findCodexExecutable, connect = withCodexAppServer }) {
+  try {
+    const executable = await discover();
+    if (!executable) return null;
+    return await connect({ executable }, async (call) => {
+      const response = await call("thread/items/list", { threadId, turnId, limit: 3 });
+      return turnSearchText(response?.data, turnId);
+    });
+  } catch {
+    return null;
+  }
+}
+
+// src/cloud-usage.mjs
+import { createHash as createHash5, randomUUID as randomUUID3 } from "node:crypto";
+import { mkdir as mkdir2, readFile as readFile2, rename as rename2, rm as rm2, writeFile as writeFile2 } from "node:fs/promises";
+import { join as join7 } from "node:path";
+var version2 = plugin_default.version;
+var historyUrl = "wss://codex-cloud-backend.chatgpt.com/";
+var estimatesUrl = "https://chatgpt.com/backend-api/wham/usage/thread-estimates/query";
+var allowedMethods = /* @__PURE__ */ new Set(["initialize", "thread/list", "thread/read", "thread/turns/list"]);
+var uuidPattern = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
+var isCloudId = (value) => typeof value === "string" && uuidPattern.test(value);
+var problem = (code) => Object.assign(new Error(code), { code });
+async function readManagedLogin() {
+  const executable = await findCodexExecutable();
+  if (!executable) throw problem("login_required");
+  const auth = await withCodexAppServer({ executable }, (call) => call("getAuthStatus", { includeToken: true, refreshToken: false }));
+  if (auth?.authMethod !== "chatgpt" || !/^[\w.-]+$/.test(auth.authToken ?? "")) throw problem("login_required");
+  const claims = JSON.parse(Buffer.from(auth.authToken.split(".")[1], "base64url"));
+  const scope = claims["https://api.openai.com/auth"];
+  const accountId = scope?.chatgpt_account_id;
+  const userId = scope?.chatgpt_user_id ?? claims.sub;
+  const ledgerKey = accountId && userId ? createHash5("sha256").update(JSON.stringify([accountId, userId])).digest("hex") : null;
+  return { token: auth.authToken, accountId, ledgerKey };
+}
+var muted = [
+  "item/started",
+  "item/completed",
+  "rawResponseItem/completed",
+  "rawResponse/completed",
+  "item/agentMessage/delta",
+  "item/plan/delta",
+  "item/commandExecution/outputDelta",
+  "item/commandExecution/terminalInteraction",
+  "item/fileChange/outputDelta",
+  "item/fileChange/patchUpdated",
+  "item/mcpToolCall/progress",
+  "item/reasoning/summaryTextDelta",
+  "item/reasoning/summaryPartAdded",
+  "item/reasoning/textDelta",
+  "turn/diff/updated",
+  "turn/plan/updated",
+  "thread/realtime/outputAudio/delta",
+  "thread/started"
+];
+var meterNotifications = /* @__PURE__ */ new Set([
+  "thread/tokenUsage/updated",
+  "thread/status/changed",
+  "turn/started",
+  "turn/completed",
+  "model/rerouted",
+  "thread/closed"
+]);
+async function withCloudHistory(login, run, { signal, notify, Socket = WebSocket } = {}) {
+  if (signal?.aborted) throw problem("cancelled");
+  const ws = new Socket(historyUrl, ["codex-app-server", "codex-client.gauge", "openai-bearer." + login.token]);
+  const pending2 = /* @__PURE__ */ new Map(), lifetime = new AbortController();
+  let counter = 0, failed;
+  let resolveOpen, rejectOpen;
+  const opened = new Promise((resolve2, reject) => {
+    resolveOpen = resolve2;
+    rejectOpen = reject;
+  });
+  function finish(error62) {
+    if (failed) return;
+    failed = error62;
+    lifetime.abort();
+    rejectOpen(error62);
+    for (const { reject, timer } of pending2.values()) {
+      clearTimeout(timer);
+      reject(error62);
+    }
+    pending2.clear();
+  }
+  const abort = () => finish(problem("cancelled"));
+  signal?.addEventListener("abort", abort, { once: true });
+  const timeout = setTimeout(() => finish(problem("history_timeout")), 15e3);
+  ws.addEventListener("open", () => {
+    clearTimeout(timeout);
+    resolveOpen();
+  }, { once: true });
+  ws.addEventListener("error", () => finish(problem("history_unavailable")), { once: true });
+  ws.addEventListener("close", () => finish(problem("history_unavailable")), { once: true });
+  ws.addEventListener("message", ({ data }) => {
+    if (failed) return;
+    if (typeof data !== "string" || data.length > 2 * 1024 * 1024) return finish(problem("history_response_limit"));
+    let message;
+    try {
+      message = JSON.parse(data);
+    } catch {
+      return finish(problem("history_response_invalid"));
+    }
+    if (message?.method) {
+      if (message.id === void 0 && meterNotifications.has(message.method)) {
+        try {
+          notify?.(message.method, message.params);
+        } catch {
+          finish(problem("history_response_invalid"));
+        }
+      }
+      return;
+    }
+    const waiter = pending2.get(message?.id);
+    if (!waiter) return;
+    pending2.delete(message.id);
+    clearTimeout(waiter.timer);
+    if (message.error) waiter.reject(problem("history_read_failed"));
+    else waiter.resolve(message.result);
+  });
+  function call(method, params) {
+    if (notify && ["thread/resume", "thread/unsubscribe"].includes(method) && isCloudId(params?.threadId)) {
+      params = { threadId: params.threadId, ...method === "thread/resume" && { excludeTurns: true } };
+    } else if (!allowedMethods.has(method)) return Promise.reject(problem("history_unavailable"));
+    if (failed) return Promise.reject(failed);
+    const id2 = ++counter;
+    return new Promise((resolve2, reject) => {
+      const timer = setTimeout(() => finish(problem("history_timeout")), 15e3);
+      pending2.set(id2, { resolve: resolve2, reject, timer });
+      try {
+        ws.send(JSON.stringify({ id: id2, method, params }));
+      } catch {
+        finish(problem("history_unavailable"));
+      }
+    });
+  }
+  try {
+    await opened;
+    await call("initialize", {
+      clientInfo: { name: "gauge", title: "Gauge", version: version2 },
+      capabilities: { experimentalApi: true, ...notify && { optOutNotificationMethods: muted } }
+    });
+    ws.send(JSON.stringify({ method: "initialized" }));
+    const value = await run(call, lifetime.signal);
+    if (failed) throw failed;
+    return value;
+  } finally {
+    clearTimeout(timeout);
+    signal?.removeEventListener("abort", abort);
+    finish(problem("cancelled"));
+    ws.close();
+  }
+}
+async function getCloudEstimates(login, threadId, turnIds) {
+  const response = await fetch(estimatesUrl, {
+    method: "POST",
+    redirect: "error",
+    signal: AbortSignal.timeout(12e3),
+    headers: {
+      authorization: "Bearer " + login.token,
+      "content-type": "application/json",
+      "x-openai-product-sku": "codex",
+      ...login.accountId ? { "chatgpt-account-id": login.accountId } : {}
+    },
+    body: JSON.stringify({
+      threads: [{ thread_id: threadId, turn_ids: turnIds }],
+      include_settled_response_ids: true
+    })
+  });
+  if ([401, 403].includes(response.status)) throw problem("billing_access_unavailable");
+  if (!response.ok) throw problem("billing_unavailable");
+  return response.json();
+}
+function titleOf(thread) {
+  return [thread.name, thread.preview].find((value) => typeof value === "string" && value.trim())?.trim().slice(0, 160) || "\u4E91\u7AEF\u5BF9\u8BDD";
+}
+function reconcileCloudCosts(threadId, turns, response) {
+  const groups = Array.isArray(response?.threads) ? response.threads.filter((group) => group?.thread_id === threadId) : [];
+  const rows = groups.length === 1 && Array.isArray(groups[0].turns) ? groups[0].turns : [];
+  const costs = /* @__PURE__ */ new Map(), duplicates = /* @__PURE__ */ new Set();
+  for (const row of rows) {
+    if (!isCloudId(row?.turn_id)) continue;
+    if (costs.has(row.turn_id)) duplicates.add(row.turn_id);
+    costs.set(row.turn_id, row);
+  }
+  return turns.map((turn) => {
+    const cost = duplicates.has(turn.id) ? null : costs.get(turn.id);
+    const micros2 = cost?.estimated_usage_usd_micros;
+    const settlement = cost?.settled_response_ids;
+    const settled = Array.isArray(settlement) && settlement.every((id2) => typeof id2 === "string" && id2.length > 0);
+    const count2 = settled ? new Set(settlement).size : null;
+    const priced = Number.isSafeInteger(micros2) && micros2 >= 0 && count2 > 0 && ["completed", "interrupted", "failed"].includes(turn.status);
+    return {
+      id: turn.id,
+      status: turn.status,
+      startedAt: Number.isSafeInteger(turn.startedAt) && turn.startedAt >= 0 && turn.startedAt < 253402300800 ? turn.startedAt : null,
+      durationMs: Number.isSafeInteger(turn.durationMs) && turn.durationMs >= 0 ? turn.durationMs : null,
+      model: typeof cost?.model === "string" ? cost.model.slice(0, 120) : null,
+      usdMicros: priced ? micros2 : null,
+      settledResponses: count2,
+      ...!priced && (groups.length > 1 || costs.has(turn.id)) && { unsettled: true }
+    };
+  });
+}
+async function recordSettledCosts(dataDir, session, threadId, rows) {
+  if (!dataDir || !session.ledgerKey) return;
+  const dir = join7(dataDir, "cloud-turn-costs", session.ledgerKey, threadId);
+  const priced = rows.filter((row) => row.usdMicros !== null);
+  if (!priced.length) return;
+  await mkdir2(dir, { recursive: true, mode: 448 });
+  await Promise.all(priced.map(async (row) => {
+    const file2 = join7(dir, row.id + ".json");
+    const temporary = file2 + "." + randomUUID3();
+    try {
+      await writeFile2(temporary, JSON.stringify({
+        ...row,
+        source: "codex-cloud-turn-estimate",
+        observedAt: Date.now()
+      }), { mode: 384 });
+      await rename2(temporary, file2);
+    } finally {
+      await rm2(temporary, { force: true });
+    }
+  }));
+}
+async function recoverSettledCosts(dataDir, session, threadId, rows) {
+  if (!dataDir || !session.ledgerKey) return rows;
+  const dir = join7(dataDir, "cloud-turn-costs", session.ledgerKey, threadId);
+  return Promise.all(rows.map(async (row) => {
+    if (row.usdMicros !== null || row.unsettled || !["completed", "interrupted", "failed"].includes(row.status)) return row;
+    try {
+      const stored = JSON.parse(await readFile2(join7(dir, row.id + ".json"), "utf8"));
+      if (stored?.source !== "codex-cloud-turn-estimate" || stored.id !== row.id || !Number.isSafeInteger(stored.usdMicros) || stored.usdMicros < 0 || !Number.isSafeInteger(stored.settledResponses) || stored.settledResponses < 1) return row;
+      return { ...row, usdMicros: stored.usdMicros, settledResponses: stored.settledResponses, model: stored.model, saved: true };
+    } catch {
+      return row;
+    }
+  }));
+}
+function createCloudUsageReader({
+  login = readManagedLogin,
+  history = withCloudHistory,
+  estimates = getCloudEstimates,
+  identity: identity3,
+  dataDir
+} = {}) {
+  async function read(action) {
+    const before = identity3?.();
+    try {
+      const session = await login();
+      const value = await action(session);
+      return before === identity3?.() ? value : { status: "account_changed" };
+    } catch (error62) {
+      if (before !== identity3?.()) return { status: "account_changed" };
+      return { status: ["login_required", "history_timeout"].includes(error62?.code) ? error62.code : "history_unavailable" };
+    }
+  }
+  return {
+    list({ cursor, archived = false } = {}) {
+      return read((session) => history(session, async (call) => {
+        const seen = /* @__PURE__ */ new Set(), unique = /* @__PURE__ */ new Map();
+        let nextCursor = cursor;
+        for (let hop = 0; hop < 3; hop++) {
+          seen.add(nextCursor);
+          const page = await call("thread/list", { limit: 25, cursor: nextCursor, archived, sortKey: "updated_at" });
+          if (!Array.isArray(page?.data)) throw problem("history_response_invalid");
+          for (const row of page.data) if (isCloudId(row?.id)) unique.set(row.id, row);
+          const next = page.nextCursor;
+          nextCursor = typeof next === "string" && next.length > 0 && next.length <= 4096 && !seen.has(next) ? next : null;
+          if (unique.size || !nextCursor) break;
+        }
+        return {
+          status: "available",
+          threads: [...unique.values()].map((row) => ({
+            id: row.id,
+            title: titleOf(row),
+            ...row.status?.type === "active" && { active: true },
+            ...typeof row.model === "string" && { configuredModel: row.model.slice(0, 100) }
+          })),
+          nextCursor
+        };
+      }));
+    },
+    turns({ threadId, cursor }) {
+      if (!isCloudId(threadId)) return Promise.resolve({ status: "history_unavailable" });
+      return read(async (session) => {
+        const { title, turns, nextCursor } = await history(session, async (call) => {
+          const [metadata, page] = await Promise.all([
+            call("thread/read", { threadId, includeTurns: false }),
+            call("thread/turns/list", { threadId, cursor, limit: 25, sortDirection: "desc", itemsView: "notLoaded" })
+          ]);
+          if (metadata?.thread?.id !== threadId || !Array.isArray(page?.data)) throw problem("history_response_invalid");
+          return {
+            title: titleOf(metadata.thread),
+            turns: [...new Map(page.data.filter((row) => isCloudId(row?.id)).map((row) => [row.id, row])).values()],
+            nextCursor: typeof page.nextCursor === "string" && page.nextCursor !== cursor && page.nextCursor.length <= 4096 ? page.nextCursor || null : null
+          };
+        });
+        let response, billingStatus = "available";
+        if (turns.length) {
+          try {
+            response = await estimates(session, threadId, [...new Set(turns.map((turn) => turn.id))]);
+          } catch (error62) {
+            billingStatus = error62?.code === "billing_access_unavailable" ? error62.code : "billing_unavailable";
+          }
+        }
+        let rows = reconcileCloudCosts(threadId, turns, response);
+        if (billingStatus === "available" && rows.length && !rows.some((row) => row.usdMicros !== null)) billingStatus = "not_reported";
+        let saved = null;
+        if (billingStatus === "available") {
+          try {
+            await recordSettledCosts(dataDir, session, threadId, rows);
+            saved = !!(dataDir && session.ledgerKey);
+          } catch {
+            saved = false;
+          }
+        }
+        if (billingStatus !== "billing_access_unavailable") {
+          rows = await recoverSettledCosts(dataDir, session, threadId, rows);
+        }
+        return { status: "available", billingStatus, saved, threadId, title, turns: rows, nextCursor };
+      });
+    }
+  };
+}
+
+// src/cloud-recorder.mjs
+import { mkdirSync as mkdirSync3, readFileSync as readFileSync4, renameSync as renameSync3, writeFileSync as writeFileSync3, unlinkSync as unlinkSync3, statSync as statSync3, lstatSync, utimesSync, watch } from "node:fs";
+import { join as join8 } from "node:path";
+import { randomUUID as randomUUID4 } from "node:crypto";
+import { setTimeout as delay } from "node:timers/promises";
+var fields = ["inputTokens", "cachedInputTokens", "cacheWriteInputTokens", "outputTokens", "reasoningOutputTokens", "totalTokens"];
+var modelId = (value) => typeof value === "string" && /^[a-z0-9_.:-]{1,100}$/i.test(value) ? value : null;
+var validKey = (key) => typeof key === "string" && /^[a-f0-9]{64}$/.test(key);
+var tierOf = (value) => value == null || value === "auto" ? null : ["standard", "default", "priority", "fast", "ultrafast", "flex", "batch"].includes(value) ? value : "unsupported";
+var safe = (value) => Number.isSafeInteger(value) && value >= 0;
+function counts(raw) {
+  if (!raw || typeof raw !== "object") return null;
+  const out = {};
+  for (const key of fields) {
+    if (raw[key] === void 0 && ["cacheWriteInputTokens", "reasoningOutputTokens"].includes(key)) continue;
+    if (!safe(raw[key])) return null;
+    out[key] = raw[key];
+  }
+  if (out.totalTokens !== out.inputTokens + out.outputTokens || out.cachedInputTokens + (out.cacheWriteInputTokens ?? 0) > out.inputTokens || (out.reasoningOutputTokens ?? 0) > out.outputTokens) return null;
+  return out;
+}
+function usageEvent(params, binding, at = Date.now()) {
+  if (!binding || params?.threadId !== binding.threadId || params.turnId !== binding.turnId || !isCloudId(params.threadId) || !isCloudId(params.turnId)) return null;
+  const total = counts(params.tokenUsage?.total), last = counts(params.tokenUsage?.last);
+  if (!total || !last?.totalTokens || fields.some((key) => (last[key] ?? 0) > (total[key] ?? 0))) return null;
+  return {
+    threadId: params.threadId,
+    turnId: params.turnId,
+    at,
+    total,
+    last,
+    ...Number.isSafeInteger(binding.startedAt) && { turnStartedAt: binding.startedAt * 1e3 },
+    model: modelId(binding.model),
+    tier: tierOf(binding.tier)
+  };
+}
+function recordedCloudView(local, recording) {
+  const id2 = local?.threadId, data = recording?.data;
+  if (!isCloudId(id2) || local?.usageStatus !== "waiting" || local?.scanPending || data?.threadId !== id2 || !data.threads?.[id2] || recording?.storageIssue) return local;
+  const total = data.threads[id2];
+  const turns = Object.values(data.turns || {}).filter((row) => isCloudId(row?.id)).sort((a, b) => a.firstObservedAt - b.firstObservedAt || a.id.localeCompare(b.id)).map((row, index) => ({ ...row, title: "\u8BB0\u5F55 " + (index + 1), status: "observed" }));
+  if (!turns.length) return local;
+  const current = turns.reduce((a, b) => a.observedAt > b.observedAt ? a : b);
+  return {
+    ...local,
+    source: "codex-cloud-live",
+    usageStatus: "recorded",
+    title: "Codex Cloud",
+    observedAt: total.observedAt,
+    total: { ...total, id: "total", title: "\u5DF2\u8BB0\u5F55\u7D2F\u8BA1" },
+    turns,
+    currentTurnId: current.id,
+    pricing: { verified_at: data.verifiedAt },
+    warnings: []
+  };
+}
+async function watchActive({
+  session,
+  signal,
+  history = withCloudHistory,
+  sample,
+  update,
+  pollMs = 1e4,
+  now = Date.now
+}) {
+  const joined = /* @__PURE__ */ new Map(), joining = /* @__PURE__ */ new Map(), closing = /* @__PURE__ */ new Set();
+  let wake, rescan = false, lastFullScan = -Infinity, discoveryCapped = false;
+  const discover = () => {
+    rescan = true;
+    wake?.abort();
+  };
+  const notify = (method, params) => {
+    if (signal.aborted) return;
+    const id2 = params?.threadId, bound = joined.get(id2);
+    if (!isCloudId(id2)) return;
+    const waiting = joining.get(id2);
+    if (waiting) {
+      if (method === "thread/tokenUsage/updated") {
+        const event = usageEvent(params, waiting, now());
+        if (event && waiting.early.length < 32) waiting.early.push(event);
+      } else if (method === "model/rerouted" && params.turnId === waiting.turnId) {
+        waiting.model = modelId(params.toModel);
+      } else if (method === "thread/closed" || method === "turn/started" && params.turn?.id !== waiting.turnId || method === "turn/completed" && params.turn?.id === waiting.turnId) {
+        waiting.expired = true;
+        discover();
+      }
+      return;
+    }
+    if (method === "thread/status/changed" && params.status?.type === "active" && !bound) {
+      discover();
+      return;
+    }
+    if (method === "turn/started" && isCloudId(params.turn?.id) && params.turn.id !== bound?.turnId) {
+      if (bound) closing.add(id2);
+      discover();
+      return;
+    }
+    if (!bound) return;
+    if (method === "thread/tokenUsage/updated" && !closing.has(id2)) {
+      const event = usageEvent(params, bound, now());
+      if (event) sample(event);
+    } else if (method === "model/rerouted" && params.turnId === bound.turnId) {
+      bound.model = bound.native ? modelId(params.toModel) : null;
+    } else if (method === "thread/closed" || method === "turn/completed" && params.turn?.id === bound.turnId) {
+      closing.add(id2);
+      discover();
+    }
+  };
+  return history(session, async (call, lifetime) => {
+    while (!signal.aborted && !lifetime.aborted) {
+      let cursor, incomplete = false, more = false;
+      const full = now() - lastFullScan >= 6e4;
+      if (full) lastFullScan = now();
+      rescan = false;
+      const seen = /* @__PURE__ */ new Set(), active = /* @__PURE__ */ new Set();
+      const departing = async (id2) => {
+        joined.delete(id2);
+        closing.delete(id2);
+        await call("thread/unsubscribe", { threadId: id2 }).catch(() => {
+        });
+      };
+      const subscribe = async (id2) => {
+        try {
+          const [page, meta3] = await Promise.all([
+            call("thread/turns/list", { threadId: id2, itemsView: "notLoaded", sortDirection: "desc", limit: 1 }),
+            call("thread/read", { threadId: id2, includeTurns: false })
+          ]);
+          const turn = page?.data?.[0], thread = meta3?.thread;
+          if (thread?.id !== id2 || thread.status?.type !== "active" || thread.parentThreadId || !isCloudId(turn?.id) || turn.status !== "inProgress" || signal.aborted || lifetime.aborted) return;
+          const waiting = { threadId: id2, turnId: turn.id, startedAt: turn.startedAt, early: [] };
+          joining.set(id2, waiting);
+          const info = await call("thread/resume", { threadId: id2, excludeTurns: true });
+          if (signal.aborted || lifetime.aborted) return;
+          if (waiting.expired || info?.thread?.id !== id2 || info.thread.status?.type !== "active" || info.thread.parentThreadId || info.resumeKind && info.resumeKind !== "warm") {
+            await departing(id2);
+            return;
+          }
+          const native = ["openai", "local"].includes(info.modelProvider ?? thread.modelProvider);
+          const model = native ? modelId(info.model) : null, tier = tierOf(info.serviceTier);
+          joined.set(id2, { threadId: id2, turnId: turn.id, startedAt: turn.startedAt, checkedAt: now(), model: native ? waiting.model ?? model : null, tier, native });
+          for (const event of waiting.early) sample({ ...event, model: native ? event.model ?? model : null, tier });
+        } catch {
+          incomplete = true;
+        } finally {
+          joining.delete(id2);
+        }
+      };
+      await Promise.all([...closing].map(departing));
+      for (let pageIndex = 0; pageIndex < (full ? 6 : 1); pageIndex++) {
+        if (signal.aborted || lifetime.aborted) return;
+        const page = await call("thread/list", { limit: 25, cursor, archived: false, sortKey: "updated_at" });
+        if (!Array.isArray(page?.data)) throw new Error("history_response_invalid");
+        const candidates = [];
+        for (const thread of page.data) {
+          if (!isCloudId(thread?.id) || active.has(thread.id)) continue;
+          if (thread.status?.type !== "active" || thread.parentThreadId) {
+            if (joined.has(thread.id) && thread.status?.type) await departing(thread.id);
+            continue;
+          }
+          active.add(thread.id);
+          const prior = joined.get(thread.id);
+          if (prior && now() - prior.checkedAt >= 15e3) {
+            prior.checkedAt = now();
+            try {
+              const latest = (await call("thread/turns/list", { threadId: thread.id, itemsView: "notLoaded", sortDirection: "desc", limit: 1 }))?.data?.[0];
+              if (isCloudId(latest?.id) && latest.id !== prior.turnId && latest.status === "inProgress") await departing(thread.id);
+            } catch {
+              incomplete = true;
+            }
+          }
+          if (!joined.has(thread.id)) candidates.push(thread.id);
+        }
+        while (candidates.length && !signal.aborted && !lifetime.aborted) {
+          const slots = Math.min(3, 12 - joined.size);
+          if (slots <= 0) {
+            incomplete = true;
+            break;
+          }
+          await Promise.all(candidates.splice(0, slots).map(subscribe));
+        }
+        cursor = page.nextCursor;
+        if (cursor == null || cursor === "") {
+          cursor = null;
+          break;
+        }
+        if (typeof cursor !== "string" || cursor.length > 4096 || seen.has(cursor)) {
+          incomplete = true;
+          break;
+        }
+        seen.add(cursor);
+      }
+      if (signal.aborted || lifetime.aborted) return;
+      more = !!cursor || incomplete;
+      if (full) discoveryCapped = !!cursor && !incomplete;
+      for (const id2 of [...joined.keys()]) {
+        if (closing.has(id2) || !active.has(id2) && !more) await departing(id2);
+      }
+      update({ status: incomplete ? "limited" : "listening", watching: [...joined.keys()], discoveryCapped, checkedAt: now() });
+      wake = new AbortController();
+      const timeout = rescan ? Math.min(pollMs, 750) : pollMs;
+      await delay(timeout, void 0, { signal: AbortSignal.any([lifetime, signal, wake.signal]) }).catch(() => {
+      });
+      wake = null;
+    }
+  }, { signal, notify });
+}
+function readJson(path) {
+  try {
+    return JSON.parse(readFileSync4(path, "utf8"));
+  } catch {
+    return null;
+  }
+}
+function store(path, value) {
+  const temp = path + "." + randomUUID4();
+  try {
+    writeFileSync3(temp, JSON.stringify(value), { flag: "wx", mode: 384 });
+    renameSync3(temp, path);
+  } finally {
+    try {
+      unlinkSync3(temp);
+    } catch {
+    }
+  }
+}
+function ledgerRevision(dataDir, key) {
+  const path = join8(dataDir, "cloud-usage-v1", key + ".sqlite3");
+  try {
+    if (statSync3(path + "-journal", { throwIfNoEntry: false }) || statSync3(path + "-wal", { throwIfNoEntry: false })) return null;
+    const file2 = lstatSync(path, { bigint: true });
+    return file2.isFile() && file2.size > 0n ? [file2.dev, file2.ino, file2.size, file2.mtimeNs, file2.mode].join(":") : null;
+  } catch {
+    return null;
+  }
+}
+function createCloudRecorder({
+  dataDir,
+  identity: identity3,
+  telemetry,
+  login = readManagedLogin,
+  observe = watchActive,
+  now = Date.now,
+  retryMs = 1e4,
+  flushMs = 1200
+}) {
+  const config2 = join8(dataDir, "cloud-recording-v1.json");
+  const lock = join8(dataDir, "cloud-recording-v1.lock");
+  const heartbeat = join8(dataDir, "cloud-recording-status-v1.json");
+  const owner = randomUUID4();
+  let state = { status: "off", watching: [] };
+  let preview;
+  let task, controller, timer, peerWatch, closed = false, batch = [], flushTimer, pending2, currentKey, currentIdentity;
+  let errors = 0, retryAt = 0, generation = 0;
+  const enabled = () => {
+    const saved = readJson(config2);
+    return saved?.identity && saved.identity === identity3() && validKey(saved.key) ? saved : null;
+  };
+  function acquired() {
+    try {
+      const active = readJson(lock);
+      if (active?.owner === owner) {
+        const date6 = new Date(now());
+        utimesSync(lock, date6, date6);
+        return true;
+      }
+      if (active && now() - statSync3(lock).mtimeMs < 45e3) return false;
+      if (active || statSync3(lock, { throwIfNoEntry: false }) && now() - statSync3(lock).mtimeMs > 45e3) unlinkSync3(lock);
+      writeFileSync3(lock, JSON.stringify({ owner }), { mode: 384, flag: "wx" });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  function release() {
+    if (readJson(lock)?.owner === owner) {
+      try {
+        unlinkSync3(lock);
+      } catch {
+      }
+    }
+  }
+  function update(value) {
+    state = { ...state, ...value };
+    if (currentKey && readJson(lock)?.owner === owner) {
+      try {
+        store(heartbeat, { owner, key: currentKey, ...state, at: now() });
+      } catch {
+      }
+    }
+  }
+  async function flush() {
+    clearTimeout(flushTimer);
+    if (pending2) {
+      await pending2;
+      if (!batch.length) return;
+    }
+    if (!batch.length || !currentKey) return;
+    const key = currentKey, sent = batch.splice(0, 512);
+    pending2 = telemetry("cloud", { ledgerKey: key, events: sent }).then(() => {
+      if (key === currentKey) update({ storageIssue: false, lastSampleAt: sent.at(-1).at });
+    }).catch(() => {
+      if (key !== currentKey) return;
+      batch = [...sent, ...batch].slice(-512);
+      update({ storageIssue: true });
+    }).finally(() => {
+      pending2 = null;
+    });
+    await pending2;
+    if (batch.length && !closed) flushTimer = setTimeout(flush, 5e3);
+  }
+  function sample(event) {
+    if (controller?.signal.aborted || closed || currentIdentity !== identity3() || enabled()?.key !== currentKey || readJson(lock)?.owner !== owner) return;
+    if (batch.length >= 512) {
+      update({ storageIssue: true });
+      return;
+    }
+    batch.push(event);
+    if (batch.length === 1) flushTimer = setTimeout(flush, flushMs);
+  }
+  async function connect(saved, signal, session) {
+    try {
+      update({ status: "connecting", watching: [] });
+      session ||= await login();
+      if (signal.aborted || session?.ledgerKey !== saved.key || saved.identity !== identity3()) {
+        update({ status: "account_changed", watching: [] });
+        return;
+      }
+      await observe({ session, signal, now, sample: (event) => {
+        if (!signal.aborted && saved.key === currentKey) sample(event);
+      }, update: (value) => {
+        if (signal.aborted) return;
+        errors = 0;
+        update(value);
+      } });
+      if (!signal.aborted) throw new Error("connection_closed");
+    } catch (e) {
+      if (!signal.aborted) {
+        update({ status: e?.code === "login_required" ? "login_required" : "reconnecting", watching: [] });
+        retryAt = now() + Math.min(18e4, retryMs * 2 ** Math.min(errors++, 4));
+      }
+    } finally {
+      await flush();
+    }
+  }
+  function tick(session) {
+    if (closed) return;
+    const saved = enabled();
+    if (!saved || currentKey && (currentKey !== saved.key || currentIdentity !== saved.identity)) {
+      controller?.abort();
+      release();
+      if (!task) {
+        currentKey = currentIdentity = null;
+        batch = [];
+      }
+      state = { status: "off", watching: [] };
+      return;
+    }
+    if (!acquired()) {
+      controller?.abort();
+      return;
+    }
+    if (!task && now() >= retryAt) {
+      currentKey = saved.key;
+      currentIdentity = saved.identity;
+      controller = new AbortController();
+      task = connect(saved, controller.signal, session).finally(() => {
+        task = null;
+      });
+    } else update({});
+  }
+  function start(session) {
+    if (closed) return;
+    if (!timer) {
+      timer = setInterval(tick, retryMs);
+      timer.unref();
+    }
+    if (!peerWatch) {
+      try {
+        peerWatch = watch(dataDir, { persistent: false }, (event, file2) => {
+          if (closed || event !== "rename") return;
+          if (file2 === "cloud-recording-v1.json" || file2 === "cloud-recording-v1.lock" && !readJson(lock)) tick();
+        });
+        peerWatch.on("error", () => {
+          peerWatch?.close();
+          peerWatch = null;
+        });
+      } catch {
+      }
+    }
+    tick(session);
+  }
+  async function setEnabled(value) {
+    const attempt = ++generation;
+    preview = void 0;
+    const token = identity3();
+    mkdirSync3(dataDir, { recursive: true, mode: 448 });
+    if (!value) {
+      store(config2, { disabled: true });
+      controller?.abort();
+      await task;
+      await flush();
+      release();
+      state = { status: "off", watching: [] };
+      currentIdentity = currentKey = null;
+      errors = retryAt = 0;
+      batch = [];
+      return { enabled: false, ...state };
+    }
+    const session = await login();
+    if (!validKey(session?.ledgerKey) || !token || token !== identity3() || closed || attempt !== generation)
+      return { enabled: false, status: "account_changed", watching: [] };
+    store(config2, { identity: token, key: session.ledgerKey });
+    retryAt = 0;
+    start(session);
+    return status();
+  }
+  function status() {
+    const saved = enabled();
+    if (!saved) return { enabled: false, status: "off", watching: [] };
+    const leader = readJson(lock);
+    if (leader?.owner === owner && currentKey === saved.key) return { enabled: true, ...state };
+    const peer = readJson(heartbeat);
+    if (peer?.owner === leader?.owner && peer?.key === saved.key && now() - peer.at < 45e3) {
+      const { key, owner: owner2, ...rest } = peer;
+      return { enabled: true, ...rest };
+    }
+    return { enabled: true, status: "connecting", watching: [] };
+  }
+  async function snapshot(threadId, includeSummaries = false) {
+    const before = identity3(), saved = enabled();
+    if (saved) start();
+    let key = saved?.key;
+    if (!key) {
+      try {
+        key = (await login()).ledgerKey;
+      } catch {
+        return { status: "login_required", enabled: false, watching: [] };
+      }
+    }
+    if (!validKey(key) || !before || before !== identity3()) return { status: "account_changed", enabled: false, watching: [] };
+    await flush();
+    const revision = ledgerRevision(dataDir, key), at = now();
+    if (revision && preview?.revision === revision && preview.identity === before && preview.key === key && preview.threadId === threadId && preview.includeSummaries === includeSummaries && at >= preview.at && at - preview.at < 3e4 && before === identity3()) {
+      return { ...status(), data: preview.data };
+    }
+    preview = void 0;
+    const data = await telemetry("cloud", { ledgerKey: key, ...threadId && { threadId }, includeSummaries });
+    if (before !== identity3()) return { status: "account_changed", enabled: false, watching: [] };
+    if (revision && revision === ledgerRevision(dataDir, key) && !closed) {
+      preview = { revision, identity: before, key, threadId, includeSummaries, at, data };
+    }
+    return { ...status(), data };
+  }
+  async function close() {
+    closed = true;
+    preview = void 0;
+    clearInterval(timer);
+    peerWatch?.close();
+    controller?.abort();
+    await task;
+    await flush();
+    release();
+  }
+  return { start, status, snapshot, setEnabled, close };
+}
+
+// src/account-pages.mjs
+import { randomUUID as randomUUID5 } from "node:crypto";
+function previewSnapshot(snapshot, limit = 80) {
+  const account = snapshot?.accountUsage;
+  if (!account || !Array.isArray(account.conversations) || account.conversations.length <= limit) return snapshot;
+  const { conversations, byDay, byProject, byAgent, byModel, ...summary } = account;
+  return { ...snapshot, accountUsage: {
+    ...summary,
+    preview: true,
+    conversations: conversations.slice(0, limit),
+    nextOffset: limit
+  } };
+}
+function compactGroups(groups) {
+  return groups?.map(({ id: id2, name, day: day2, label: label2, amountUsd, costComplete, estimatedTierRequests, defaultWriteTokens }) => ({ id: id2, name, day: day2, label: label2, amountUsd, costComplete, estimatedTierRequests, defaultWriteTokens }));
+}
+function createAccountPages({ account, snapshot, now = Date.now, onScan = () => {
+} }) {
+  const cursors = /* @__PURE__ */ new Map();
+  const keyFor2 = (args) => JSON.stringify(Object.entries(args).sort(([a], [b]) => a.localeCompare(b)));
+  return async ({ pageToken, limit = 500, offset = 0, ...filters }) => {
+    const token = snapshot.token(), startedAt = now(), key = keyFor2(filters);
+    for (const [id2, item2] of cursors) {
+      if (item2.expires <= startedAt || item2.token !== token) cursors.delete(id2);
+    }
+    let item = cursors.get(pageToken);
+    if (offset || pageToken) {
+      if (!item || key !== item.key || item.token !== token) throw new Error("\u5217\u8868\u5DF2\u8FC7\u671F\uFF0C\u8BF7\u5237\u65B0\u5BF9\u8BDD\u5217\u8868\u3002");
+    } else {
+      const raw = await account({ ...filters, _panel: true });
+      if (token !== snapshot.token()) throw new Error("\u8D26\u53F7\u5DF2\u5207\u6362\uFF0C\u8BF7\u5237\u65B0\u3002");
+      onScan(raw.coverage);
+      const {
+        conversations,
+        byModel,
+        byDay,
+        byProject,
+        byAgent,
+        summary,
+        range,
+        pricing,
+        threadCount,
+        observedAt,
+        coverage,
+        status,
+        recordCount
+      } = raw;
+      const value = {
+        conversations: conversations.map((row) => {
+          const {
+            threadId,
+            title,
+            project,
+            accountId,
+            accountStatus,
+            accountEvidence,
+            relationship,
+            rootThreadId,
+            parentThreadId,
+            forkedFromId,
+            archived,
+            updatedAt,
+            createdAt,
+            models,
+            issues,
+            usageStatus,
+            total
+          } = row;
+          return {
+            threadId,
+            title,
+            project,
+            accountId,
+            accountStatus,
+            accountEvidence,
+            relationship,
+            rootThreadId,
+            parentThreadId,
+            forkedFromId,
+            archived,
+            updatedAt,
+            createdAt,
+            models,
+            issues,
+            usageStatus,
+            total
+          };
+        }),
+        byModel: compactGroups(byModel),
+        byDay: compactGroups(byDay),
+        byProject: compactGroups(byProject),
+        byAgent: compactGroups(byAgent),
+        summary,
+        range,
+        pricing,
+        threadCount,
+        observedAt,
+        coverage,
+        status,
+        recordCount,
+        nextOffset: null
+      };
+      if (!Object.keys(filters).length) await snapshot.save("accountUsage", value, token, startedAt);
+      if (token !== snapshot.token()) throw new Error("\u8D26\u53F7\u5DF2\u5207\u6362\uFF0C\u8BF7\u5237\u65B0\u3002");
+      item = { value, key, token, expires: now() + 6e4 };
+      if (value.conversations.length > limit) {
+        while (cursors.size >= 4) cursors.delete(cursors.keys().next().value);
+        pageToken = randomUUID5();
+        cursors.set(pageToken, item);
+      }
+    }
+    const rows = item.value.conversations.slice(offset, offset + limit);
+    const nextOffset = offset + rows.length < item.value.conversations.length ? offset + rows.length : null;
+    return {
+      ...offset ? { threadCount: item.value.threadCount } : item.value,
+      conversations: rows,
+      nextOffset,
+      pageToken: nextOffset === null ? null : pageToken
+    };
+  };
+}
+function createIndexer({ read, delay: delay2 = 250 }) {
+  let timer, running = false, closed = false, stalled = 0;
+  function consider(scan) {
+    if (closed || running || timer || !(scan?.filesDeferred || scan?.filesCatchupPending)) return;
+    timer = setTimeout(async () => {
+      timer = null;
+      if (closed) return;
+      running = true;
+      let next;
+      try {
+        next = await read();
+      } catch {
+        return;
+      } finally {
+        running = false;
+      }
+      stalled = next.bytesRead > 0 ? 0 : stalled + 1;
+      if (stalled < 3) consider(next);
+    }, delay2);
+    timer.unref?.();
+  }
+  return { consider, close() {
+    closed = true;
+    clearTimeout(timer);
+  } };
+}
+
+// src/cloud-side.mjs
+import { createServer as createServer2 } from "node:http";
+import { randomBytes } from "node:crypto";
+function createCloudSide({ identity: identity3, snapshot, history, html, now = Date.now }) {
+  const views = /* @__PURE__ */ new Map();
+  const close = (id2) => {
+    const view = views.get(id2);
+    if (!view) return;
+    clearInterval(view.timer);
+    views.delete(id2);
+    view.server.close();
+    view.server.closeAllConnections();
+  };
+  async function open4(id2) {
+    const account = identity3();
+    if (!account || !isCloudId(id2)) throw Error("unavailable");
+    close(id2);
+    if (views.size >= 4) close(views.keys().next().value);
+    const secret = randomBytes(32).toString("hex");
+    let origin, last = now(), saved, turns, savedAt = -Infinity, turnsAt = -Infinity;
+    const valid = () => identity3() === account && now() - last < 30 * 6e4 && views.get(id2) === view;
+    const server = createServer2(async (req, res) => {
+      res.setHeader("Cache-Control", "no-store");
+      res.setHeader("Referrer-Policy", "no-referrer");
+      res.setHeader("X-Content-Type-Options", "nosniff");
+      res.setHeader("Content-Security-Policy", "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'");
+      const fail2 = (code = 403) => {
+        res.writeHead(code);
+        res.end();
+      };
+      if (!origin || !valid() || "http://" + req.headers.host !== origin) return fail2();
+      if (req.method === "GET" && req.url === "/") {
+        res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+        res.end(html);
+        return;
+      }
+      if (req.method !== "POST" || req.headers.origin !== origin || req.headers.authorization !== "Bearer " + secret || !["/counts", "/turns"].includes(req.url)) return fail2();
+      last = now();
+      try {
+        let value;
+        if (req.url === "/counts") {
+          if (now() - savedAt > 1800 || !saved) {
+            savedAt = now();
+            saved = Promise.resolve(snapshot(id2)).then((v) => {
+              if (!v.data || v.data.threadId !== id2 || v.storageIssue) throw Error();
+              const row = v.data.threads[id2];
+              return {
+                status: v.status,
+                enabled: v.enabled,
+                watching: v.watching?.includes(id2) ? ["task"] : [],
+                data: { threadId: "task", threads: row ? { task: row } : {}, turns: v.data.turns, verifiedAt: v.data.verifiedAt }
+              };
+            });
+          }
+          value = await saved;
+        } else {
+          if (now() - turnsAt > 3e4 || !turns) {
+            turnsAt = now();
+            turns = Promise.resolve(history(id2)).then((v) => {
+              if (v.threadId !== id2 || v.status !== "available") throw Error();
+              return { status: "available", title: v.title, threadId: "task", turns: v.turns, billingStatus: v.billingStatus };
+            });
+          }
+          value = await turns;
+        }
+        if (!valid()) return fail2();
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify(value));
+      } catch {
+        fail2(503);
+      }
+    });
+    const view = { server };
+    views.set(id2, view);
+    try {
+      await new Promise((ok, bad) => server.once("error", bad).listen(0, "127.0.0.1", ok));
+      if (!valid()) throw Error();
+      origin = "http://127.0.0.1:" + server.address().port;
+      view.timer = setInterval(() => {
+        if (!valid()) close(id2);
+      }, 15e3);
+      view.timer.unref();
+      server.unref();
+      return origin + "/#" + secret;
+    } catch {
+      if (views.get(id2) === view) close(id2);
+      throw Error("unavailable");
+    }
+  }
+  return { open: open4, close: () => {
+    for (const id2 of views.keys()) close(id2);
+  } };
+}
+
+// src/export-stream.mjs
+import { randomUUID as randomUUID6 } from "node:crypto";
+var WAITING = /* @__PURE__ */ Symbol("waiting");
+function createExportStream({
+  identity: identity3,
+  start = startTelemetry,
+  chunkSize = 1024 * 1024,
+  timeout = 45e3,
+  pollMs = 4e3,
+  workTimeout = 18e4
+}) {
+  const active = /* @__PURE__ */ new Map();
+  function dispose(item) {
+    clearTimeout(item.timer);
+    active.delete(item.cursor);
+    if (item.child.exitCode === null && !item.child.killed) item.child.kill();
+  }
+  async function readChunk(item) {
+    let content = "", done = false;
+    while (!item.header || content.length < chunkSize) {
+      const piece = await item.source.next();
+      if (piece.done) {
+        done = true;
+        break;
+      }
+      content += piece.value;
+      if (!item.header) {
+        const end = content.indexOf("\n");
+        if (end < 0 && content.length <= 2048) continue;
+        if (end < 0 || end > 2048) throw new Error();
+        item.header = JSON.parse(content.slice(0, end));
+        if (item.header.format !== item.format || !["json", "csv"].includes(item.header.format)) throw new Error();
+        content = content.slice(end + 1);
+      }
+    }
+    if (!item.header || done && !await item.status) throw new Error();
+    return { content, done };
+  }
+  async function next(query, cursor) {
+    const token = identity3();
+    for (const item2 of active.values()) if (item2.token !== token) dispose(item2);
+    if (!token) throw new Error("\u65E0\u6CD5\u6838\u5B9E\u5F53\u524D\u8D26\u53F7\u3002");
+    let item;
+    if (cursor) {
+      item = active.get(cursor);
+      if (!item || item.token !== token || item.busy) throw new Error("\u5BFC\u51FA\u5DF2\u8FC7\u671F\uFF0C\u8BF7\u91CD\u65B0\u5F00\u59CB\u3002");
+    } else {
+      if (active.size >= 2) throw new Error("\u8BF7\u7B49\u5F85\u5F53\u524D\u5BFC\u51FA\u5B8C\u6210\u3002");
+      const child = start({ operation: "stream_export", request: query });
+      const status = new Promise((resolve2) => {
+        child.once("error", () => resolve2(false));
+        child.once("close", (code) => resolve2(code === 0));
+      });
+      item = { token, child, format: query.exportFormat, source: child.stdout[Symbol.asyncIterator](), status, cursor: randomUUID6() };
+      active.set(item.cursor, item);
+    }
+    item.busy = true;
+    clearTimeout(item.timer);
+    let poll;
+    try {
+      if (!item.reading) {
+        item.startedAt = Date.now();
+        item.reading = readChunk(item);
+      }
+      const result = await Promise.race([item.reading, new Promise((resolve2) => {
+        poll = setTimeout(() => resolve2(WAITING), pollMs);
+      })]);
+      if (token !== identity3() || !active.has(item.cursor)) throw new Error();
+      const pending2 = result === WAITING;
+      if (pending2 && Date.now() - item.startedAt >= workTimeout) throw new Error();
+      active.delete(item.cursor);
+      const nextCursor = result.done ? null : randomUUID6();
+      if (!pending2) item.reading = null;
+      if (!nextCursor) dispose(item);
+      else {
+        item.busy = false;
+        item.cursor = nextCursor;
+        item.timer = setTimeout(() => dispose(item), timeout);
+        item.timer.unref?.();
+        active.set(nextCursor, item);
+      }
+      if (pending2) return { status: "preparing", pending: true, format: item.format, content: "", nextCursor };
+      return { ...item.header, filename: "gauge-usage." + item.format, content: result.content, nextCursor };
+    } catch {
+      dispose(item);
+      throw new Error("\u5BFC\u51FA\u4E2D\u65AD\uFF0C\u8BF7\u91CD\u65B0\u5BFC\u51FA\u3002");
+    } finally {
+      clearTimeout(poll);
+    }
+  }
+  return { next, close() {
+    for (const item of active.values()) dispose(item);
+  } };
+}
+
 // src/server.mjs
-var APP_URI = "ui://tokenlens/live-v3-0.5.10.html";
-var icon = readFileSync4(new URL("./assets/icon.svg", import.meta.url), "utf8");
-var panelSnapshot = createPanelSnapshot({ dataDir: pluginDataDir(), version: 3 });
-var updateConfig = JSON.parse(readFileSync4(new URL("./data/release.json", import.meta.url), "utf8"));
-var updates = createUpdateService({ ...updateConfig, currentVersion: "0.5.10", dataDir: pluginDataDir() });
-var installer = createReleaseInstaller({ ...updateConfig, currentVersion: "0.5.10", updates });
+var APP_URI = "ui://tokenlens/live-v3-" + plugin_default.version + ".html";
+var icon = readFileSync5(new URL("./assets/icon.svg", import.meta.url), "utf8");
+var panelSnapshot = createPanelSnapshot({ dataDir: pluginDataDir(), version: 4 });
+var exportsStream = createExportStream({ identity: panelSnapshot.token });
+var readOfficialUsage = createOfficialUsageReader({ identity: panelSnapshot.token });
+var cloud = createCloudUsageReader({ identity: panelSnapshot.token, dataDir: pluginDataDir() });
+var cloudSession;
+var cloudProfile;
+function scopedCloud(value) {
+  const profile = panelSnapshot.token();
+  if (!cloudSession || cloudProfile !== profile) {
+    cloudSession = randomUUID7();
+    cloudProfile = profile;
+  }
+  return { ...value, session: cloudSession };
+}
+var recorder = createCloudRecorder({ identity: panelSnapshot.token, dataDir: pluginDataDir(), telemetry: readTelemetry });
+var side = createCloudSide({
+  identity: panelSnapshot.token,
+  snapshot: (id2) => recorder.snapshot(id2),
+  history: (id2) => cloud.turns({ threadId: id2 }),
+  html: true ? `<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>Gauge \xB7 Cloud</title>
+<meta name="viewport" content="width=device-width, initial-scale=1"><style>:root {
+  color-scheme: light;
+  --surface: var(--color-background-primary, #fff);
+  --soft: var(--color-background-secondary, #f5f5f5);
+  --text: var(--color-text-primary, #191919);
+  --muted: var(--color-text-secondary, #676767);
+  --line: var(--color-border-tertiary, #e9e9e9);
+  --selected: var(--color-background-tertiary, #efefef);
+  --accent: var(--color-text-success, #087f68);
+  --warning: var(--color-text-warning, #955014);
+  --input: var(--text);
+  --cache: #12a589;
+  --write: #8890bc;
+  --output: #a7afb3;
+  --pad: clamp(16px, 4.6vw, 32px);
+  --panel-width: 1000px;
+  font: 14px/1.45 var(--font-sans, -apple-system, BlinkMacSystemFont, "PingFang SC", system-ui, sans-serif);
+  background: var(--surface); color: var(--text);
+  -webkit-font-smoothing: antialiased;
+  font-variant-numeric: tabular-nums;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; background: var(--surface); color: var(--text); }
+[hidden] { display: none !important; }
+button, input, select { font: inherit; color: inherit; }
+button { border: 0; background: none; cursor: pointer; }
+button:disabled { opacity: .35; cursor: default; }
+:where(button, input, select, summary, tr):focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
+h1, h2, h3, p { margin: 0; }
+h1 { font-size: 17px; font-weight: 600; letter-spacing: -.45px; }
+h2 { font-size: 15px; font-weight: 600; margin-bottom: 14px; }
+h3 { font-size: 14px; font-weight: 500; margin-bottom: 10px; }
+.app {
+  max-width: var(--panel-width); margin: auto;
+  padding: max(12px,var(--inset-top,0px)) max(var(--pad),var(--inset-right,0px)) max(20px,var(--inset-bottom,0px)) max(var(--pad),var(--inset-left,0px));
+}
+.app > section[role=tabpanel] { min-width: 0; }
+button, input, select, summary { -webkit-tap-highlight-color: transparent; }
+button, select { touch-action: manipulation; }
+button, .round-option, .toggle-label, summary { user-select:none; }
+header, .section-head, .overview-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+header { margin-bottom: 12px; flex-wrap: wrap; }
+.brand { display:flex; align-items:center; gap:8px; font-size:17px; font-weight:620; letter-spacing:-.45px; }
+.release-version { font-size:12px; font-weight:400; letter-spacing:0; color:var(--muted); }
+.update-available { border-radius:7px; padding:5px 7px; color:var(--muted); font-size:12px; white-space:nowrap; }
+#updateAvailable { color:var(--surface);background:var(--text); }
+.mark { display:flex; align-items:center; gap:2px; width:18px; height:22px; }
+.mark i { width:3px; height:10px; background:var(--text); border-radius:4px; }
+.mark i:nth-child(2) { height:20px; }.mark i:nth-child(3) { height:15px; }.mark i:last-child { height:7px; }
+.actions, .export-actions { display:flex; align-items:center; gap:3px; }
+.icon { width:30px; height:30px; flex:none; display:grid; place-items:center; border-radius:7px; color:var(--muted); }
+svg { width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:1.65; stroke-linecap:round; stroke-linejoin:round; }
+.tabs { display:flex; gap:clamp(20px,7vw,34px); border-bottom:1px solid var(--line); margin:0 0 15px; }
+.tabs button { position:relative; min-height:36px; padding:2px 2px 10px; color:var(--muted); font-size:14px; }
+.tabs button[aria-selected=true] { color:var(--text); font-weight:580; }
+.tabs button[aria-selected=true]::after { content:""; position:absolute; bottom:-1px; left:1px; right:1px; height:2px; border-radius:2px; background:var(--text); }
+.thread-heading,.title-group,.status,.recording-line,.price-head,.chart-top,.progress-caption,.turn-actions {
+  display:flex; align-items:center; justify-content:space-between; gap:6px;
+}
+.thread-heading { margin-bottom:13px; min-height:21px; }
+.title-group { justify-content:flex-start; min-width:0; }
+#title { letter-spacing:normal; font-size:14px; font-weight:550; text-overflow:ellipsis; overflow:hidden; white-space:nowrap; min-width:0; }
+#backToCurrent { width:24px; height:24px; margin-left:-4px; }
+.status, .recording-line { justify-content:flex-start; font-size:12px; color:var(--muted); flex-shrink:0; }
+.status i,#cloudIndicator { width:6px; height:6px; border-radius:50%; background:var(--output); }
+.status[data-active=true] i, #cloudIndicator[data-active=true] { background:var(--cache); }
+.segments { display:flex; width:fit-content; padding:3px; border-radius:9px; background:var(--soft); gap:1px; }
+#conversationNav { margin-bottom:16px; }
+.segments button { min-height:27px; padding:3px 16px; border-radius:6px; color:var(--muted); font-size:13px; white-space:nowrap; }
+.segments button:is([aria-selected=true],[aria-pressed=true]) {
+  color:var(--text); background:var(--surface); font-weight:550; box-shadow:0 1px 3px #00000014,0 0 0 1px #00000005;
+}
+.segments.compact button { min-height:23px; padding:2px 10px; font-size:12px; }
+.section-head { margin-bottom: 10px; }.section-head :is(h1,h2) { margin: 0; }
+.section-head > .muted { text-align: right; font-size: 13px; line-height: 1.6; margin: 0; }
+.workspace-section { padding: 18px 0; border-bottom: 1px solid var(--line); }
+.workspace-section:first-child { padding-top: 0; }.workspace-section:last-child { border: 0; }
+#accountView > .workspace-section:first-of-type { padding-top: 0; }
+.account-meta { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: -6px 0 16px; }
+.account-meta .status-copy { font-size: 13px; margin: 0; }
+.account-meta .status-copy:empty { display: none; }
+.range-meta { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 6px 0; }
+.range-meta .muted { margin: 0; }
+#accountStatus { margin-bottom: 0; }
+.agent-sources { margin-top: 24px; }
+.eyebrow { color: var(--muted); font-size: 13px; line-height: 1.6; margin-bottom: 8px; }
+.mono { font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace); font-variant-numeric: tabular-nums; letter-spacing: -.3px; }
+.price-head { gap:10px; flex-wrap:wrap; font-size:13px; margin-bottom:4px; color:var(--muted); }
+#priceBasis { font-size:12px; }
+.amount { font-size:clamp(38px,11.5vw,54px); font-weight:550; letter-spacing:-.045em; line-height:1.13; overflow-wrap:anywhere; }
+.amount.unpriced { font-size:32px; letter-spacing:0; }
+.amount.wide-value { font-size:clamp(27px,7.8vw,40px); }
+.amount small { font-size:.68em; letter-spacing:-.02em; margin-right:1px; }
+.sub { display:flex; flex-wrap:wrap; align-items:center; gap:4px 12px; font-size:12px; color:var(--muted); margin-top:8px; overflow-wrap:anywhere; }
+#tokens { font-size:13px; color:var(--text); }
+#model { max-width:100%; }
+.performance { border-top:1px solid var(--line); margin:8px 0; padding:12px 0 4px; }
+.performance-stats { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; }
+.performance-stats > div { display:flex; align-items:baseline; flex-wrap:wrap; gap:3px 8px; }
+.performance-stats > div + div { border-left:1px solid var(--line); padding-left:16px; }
+.performance-label, .performance-reading small, .performance-note { color:var(--muted); font-size:12px; }
+.performance-reading strong { font-family:inherit; font-size:17px; font-weight:550; }
+.performance-reading small { margin-left:3px; white-space:nowrap; }
+.performance-note { margin-top:4px; }
+.detail-pane { min-width:0; }
+.detail-toolbar { display:flex; align-items:center; justify-content:space-between; gap:6px; margin-bottom:12px; }
+.detail-pane:has(#roundSelect:disabled) .detail-toolbar { display:none; }
+.round-picker, .round-nav { display:flex; align-items:center; gap:3px; }
+.round-search { min-width:0; }
+.round-search .muted:empty { display:none; }
+.round-search input { width:100%; }
+.turn-actions { margin-top:12px; padding-top:3px; flex-wrap:wrap; align-items:flex-start; }
+.turn-actions:has(.explain:disabled):has(.round-search[hidden]) { display:none; }
+.turn-actions .text-button { font-size:12px; color:var(--muted); }
+.cloud-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.official-usage-row { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.official-usage-row span:first-child { overflow-wrap: anywhere; }
+.official-usage-row span:last-child { flex-shrink: 0; }
+#officialDailyRows { max-height: 270px; overflow-y: auto; }
+.round-picker { position: relative; }
+.round-trigger { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 4px 0; color: var(--muted); font-size: 13px; border-radius: 3px; }
+.round-trigger svg { width: 13px; height: 13px; }.round-trigger[aria-expanded=true] { color: var(--text); }
+.round-trigger:focus-visible { outline-width: 1px; outline-offset: 4px; }
+.round-options { position: absolute; top: calc(100% + 6px); left: 0; z-index: 10; width: 180px; max-width: calc(100vw - 40px); max-height: min(280px, 40vh); overflow-y: auto; padding: 4px; border: 1px solid var(--line); border-radius: 7px; background: var(--surface); box-shadow: 0 6px 20px #0000000c; scrollbar-width: thin; overscroll-behavior: contain; }
+.round-option { display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 7px 9px; color: var(--text); font-size: 13px; border-radius: 3px; cursor: pointer; }
+.round-option small { margin-left: auto; font-size: 13px; color: var(--muted); }.round-option svg { width: 13px; height: 13px; flex-shrink: 0; visibility: hidden; }
+.round-option[aria-selected=true] { background: var(--selected); }.round-option[aria-selected=true] svg { visibility: visible; }
+.round-option:focus { outline: 1px solid var(--muted); outline-offset: -1px; }
+
+.round-nav button { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 5px; }
+#latestTurn { display: block; width: auto; padding: 4px 8px; font-size: 13px; }#latestTurn:disabled { display: none; }
+.bar { display:flex; height:6px; gap:2px; margin:18px 0 7px; overflow:hidden; border-radius:4px; }
+.bar i { flex-basis:0; min-width:2px; border-radius:1px; }
+:is(.bar,.breakdown) [data-id=input] { --ink:var(--input); }
+:is(.bar,.breakdown) [data-id=cached_input] { --ink:var(--cache); }
+:is(.bar,.breakdown) [data-id=cache_write] { --ink:var(--write); }
+:is(.bar,.breakdown) [data-id=output] { --ink:var(--output); }
+.bar i,.dot { background:var(--ink); }
+.breakdown { display:grid; grid-template-columns:7px minmax(0,1fr) auto auto; column-gap:10px; }
+.part { grid-column:1/-1; display:grid; grid-template-columns:subgrid; align-items:center; min-height:44px; padding:8px 0; border-bottom:1px solid var(--line); }
+.part:last-child { border:0; }
+.dot { width:7px; height:7px; border-radius:2px; }
+.part-label { font-size:13px; }
+.part small { display:block; color:var(--muted); margin-top:1px; font-size:11px; }
+.part .money, .part-tokens { text-align:right; overflow-wrap:anywhere; }
+.part .money { font-size:13px; font-weight:500; }
+.part-tokens { font-size:12px; color:var(--muted); }
+.pricing-details { font-size:12px; }
+.pricing-details summary { padding:5px 0; }
+.pricing-details[open] { margin-bottom:12px; }
+.rate-row { padding-top:8px; overflow-wrap:anywhere; }
+.rate-row strong { color:var(--text); font-weight:500; }
+.notice, .inline-notice, .budget-info, .muted, .status-copy { font-size: 13px; color: var(--muted); line-height: 1.7; overflow-wrap: anywhere; }
+.status-copy, .inline-notice, .budget-info { white-space: pre-line; }
+.muted, .status-copy, .inline-notice { margin: 6px 0; }
+:where(.notice,.inline-notice,.budget-info,.muted,.status-copy):empty { display: none; }
+.explain { display: inline-flex; align-items: center; justify-content: space-between; gap: 6px; padding: 6px 10px; min-height: 32px; border: 1px solid var(--line); border-radius: 9px; font-size: 13px; }
+.section { display: flex; justify-content: space-between; font-size: 13px; color: var(--muted); margin-bottom: 12px; }
+.turn { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 40px; padding: 10px; border-radius: 8px; text-align: left; font-size: 13px; }
+.turn[aria-pressed=true] { background: var(--selected); }.turn .label { font-weight: 500; }.turn .num { color: var(--muted); font-size: 12px; margin-left:auto; min-width:0; }.turn .cost { margin-left: auto; font-size: 13px; white-space: nowrap; }
+#turnList { max-height: 548px; overflow-y: auto; scrollbar-width: thin; scrollbar-gutter: stable; }
+.turns:has(#turnList:empty) { display: none; }.panel-grid:has(#turnList:empty) { grid-template-columns: 1fr; }
+.summary { display: grid; grid-template-columns: 1.3fr 1fr 1fr; gap: 24px; margin: 24px 0; }
+.summary .amount { font-size: 34px; letter-spacing: -1.4px; }.secondary { font-size: 22px; overflow-wrap: anywhere; }
+.chart { padding: 16px 0 20px; margin: 22px 0; border-bottom: 1px solid var(--line); }.chart-title { font-size: 13px; color: var(--muted); margin-bottom: 20px; }
+.columns { display: flex; align-items: end; justify-content: space-around; height: 150px; gap: 8px; }
+.column { flex: 1; max-width: 48px; display: flex; flex-direction: column; align-items: center; justify-content: end; height: 100%; padding: 0 3px; }
+.column i { width: 100%; background: var(--cache); border-radius: 1px 1px 0 0; }.column small { color: var(--muted); font-size: 13px; margin-top: 10px; }
+.metric-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 20px; margin: 14px 0 10px; }
+.metric-grid .value { font-family: inherit; font-size: 28px; font-weight: 500; letter-spacing: -1px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }.metric-grid .eyebrow { margin-bottom: 5px; }
+.cost-overview .muted { font-size: 13px; word-break: keep-all; overflow-wrap: normal; text-wrap: balance; }.quota-metrics { grid-template-columns: repeat(2,minmax(0,1fr)); }
+.quota-metrics #weeklyUsed { font-size: 36px; letter-spacing: -1.5px; }.quota-metrics .value { line-height: 1.25; }
+.quota-meter { height: 3px; background: var(--line); overflow: hidden; margin: 14px 0 10px; }.quota-meter span { display: block; height: 100%; background: var(--text); }
+
+input, select { min-height: 34px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 6px; background-color: var(--surface); font-size: 13px; max-width: 100%; min-width: 0; }
+select { appearance: none; padding-right: 28px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='m3 4.5 3 3 3-3' fill='none' stroke='%23808080' stroke-width='1.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 10px center; }
+input::placeholder { color: var(--muted); }input[type=search] { width: 100%; }
+.button { min-height: 34px; padding: 7px 12px; font-size: 13px; border: 1px solid var(--line); border-radius: 6px; white-space: nowrap; }
+.button.primary { background: var(--text); color: var(--surface); border-color: var(--text); }
+.text-button { color: var(--text); font-size: 13px; padding: 8px 0; }
+.field { display: flex; flex-direction: column; gap: 7px; min-width: 0; }.field label { font-size: 13px; color: var(--muted); }
+.list-tools { display: flex; align-items: end; gap: 8px; margin: 14px 0; }.search-field { flex: 1; }.search-field label { display: none; }
+.filter-details { flex: 0 0 auto; }.filter-details > summary { padding: 6px 10px; border: 1px solid var(--line); border-radius: 6px; min-height: 34px; }
+.list-tools:has(.filter-details[open]) { flex-wrap: wrap; }.filter-details[open] { width: 100%; }
+.filter-content { padding: 4px 0 0; }.filters { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; margin: 16px 0; }
+.filters .field { flex: 1; min-width: 125px; }.filters select, .filters input[type=date] { width: 100%; }
+.range-summary { display: flex; flex-wrap: wrap; gap: 28px; margin: 16px 0 10px; }.range-summary .value { font-family: inherit; font-size: 19px; font-weight: 500; font-variant-numeric: tabular-nums; letter-spacing: -.4px; }.range-summary .eyebrow { font-size: 13px; margin-bottom: 4px; }
+#accountRangeStatus { font-size: 13px; }
+.details { width: 100%; border-collapse: collapse; font-size: 13px; }
+.details th { color: var(--muted); font-weight: 400; font-size: 13px; }.details :is(td,th) { padding: 12px 6px; border-bottom: 1px solid var(--line); text-align: left; }.details :is(td,th):first-child { padding-left: 0; }.details :is(td,th):last-child { text-align: right; padding-right: 0; }
+.details tbody tr:has(.row-action:enabled) { cursor: pointer; }.details tbody tr[aria-selected=true] { background: var(--selected); }
+.details tbody tr:focus-visible { outline-offset: -2px; }.details .history-status { margin-left: 8px; font-size: 13px; color: var(--muted); }
+.table-scroll { overflow: auto; max-height: 420px; scrollbar-width: thin; scrollbar-gutter: stable; }
+.account-table { table-layout: fixed; min-width: 540px; }.account-table th { position: sticky; top: 0; background: var(--surface); z-index: 1; }
+.account-table :is(td,th):first-child { width: 36%; }.account-table :is(td,th):nth-child(2) { width: 24%; overflow-wrap: anywhere; }.account-table :is(td,th):nth-child(3) { width: 18%; text-align: right; }.account-table :is(td,th):last-child { width: 22%; }
+.row-title { display: block; font-size: 13px; font-weight: 500; overflow-wrap: anywhere; }.row-meta { display: block; color: var(--muted); font-size: 13px; line-height: 1.6; margin-top: 4px; overflow-wrap: anywhere; }
+.numeric { white-space: nowrap; font-size: 13px; }.empty { font-size: 13px; color: var(--muted); padding: 24px 0; }
+.inspector { margin-top: 22px; padding: 20px 0; border-top: 1px solid var(--line); }.inspector h2 { overflow-wrap: anywhere; }
+.token-columns { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 16px; margin: 22px 0; }.token-columns strong { display: block; font-size: 15px; font-weight: 500; margin-top: 8px; }.token-columns .eyebrow { font-size: 13px; }
+details { font-size: 13px; color: var(--muted); line-height: 1.7; }
+summary { cursor: pointer; padding: 7px 0; width: fit-content; user-select: none; }summary::marker { font-size: 9px; }
+.detail-content { padding: 4px 0 10px; }.detail-content p { margin: 8px 0; }.analysis-details { margin: 14px 0; }.analysis-details > summary { color: var(--text); }
+.analysis-details .workspace-section:first-of-type { padding-top: 18px; }
+.source-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 24px; }.source-row { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); font-size: 13px; }.source-row span:first-child { overflow-wrap: anywhere; }
+.source-meter { grid-column: 1/-1; height: 2px; background: var(--line); }.source-meter i { display: block; height: 100%; background: var(--cache); }
+.day-chart { display: flex; align-items: end; gap: 7px; height: 110px; margin: 20px 0; overflow: auto; }.day-column { display: flex; flex: 1; min-width: 24px; flex-direction: column; align-items: center; justify-content: end; height: 100%; font-size: 13px; color: var(--muted); }.day-column i { width: 100%; max-width: 26px; background: var(--cache); margin-bottom: 10px; }
+.budget-title, .toggle-label { display: flex; align-items: center; gap: 12px; }.tag { font-size: 13px; color: var(--muted); font-weight: 400; padding: 2px 7px; border: 1px solid var(--line); border-radius: 4px; }
+.toggle-label { justify-content: space-between; flex-direction: row-reverse; font-size: 13px; padding: 17px 0; margin: 20px 0 10px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); cursor: pointer; }
+.toggle-label input { appearance: none; position: relative; width: 30px; min-height: 18px; height: 18px; padding: 0; border: 0; border-radius: 12px; background: var(--line); cursor: pointer; }
+.toggle-label input::before { content: ""; position: absolute; width: 12px; height: 12px; background: var(--surface); border-radius: 50%; top: 3px; left: 3px; }
+.toggle-label input:checked { background: var(--text); }.toggle-label input:checked::before { transform: translateX(12px); }.toggle-label input:disabled { opacity: .35; cursor: default; }
+.budget-form { display: grid; grid-template-columns: 1.2fr 1fr; gap: 16px; margin: 22px 0; }.budget-form :is(input,select) { width: 100%; }
+.form-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin: 18px 0; }.budget-info { padding: 12px 0; }.budget-help { margin-top: 14px; }
+@media (hover: hover) and (pointer: fine) {
+  :is(.icon,.button,.explain,.round-nav button):hover:not(:disabled) { background: var(--soft); color: var(--text); }
+  .button.primary:hover { background: var(--text); color: var(--surface); opacity: .85; }
+  .tabs button:hover { color: var(--text); }.segments button:not([aria-selected=true],[aria-pressed=true]):hover { color: var(--text); background: var(--soft); }
+  .round-trigger:hover { color: var(--text); }.round-option:hover { background: var(--soft); }
+  .text-button:hover { text-decoration: underline; text-underline-offset: 3px; }
+  .turn:hover, .details tbody tr:has(.row-action:enabled):hover { background: var(--soft); }.turn[aria-pressed=true]:hover { background: var(--selected); }
+  .column:hover i { background: var(--text); }
+}
+@media (min-width: 760px) {
+  .app { padding-top:max(20px,var(--inset-top,0px)); }.panel-grid { display: grid; grid-template-columns: minmax(0,1.2fr) minmax(0,1fr); gap: 36px; }.turns { padding-left: 24px; border-left: 1px solid var(--line); min-width: 0; }
+}
+@media (max-width: 759px) {
+  .turns { border-top: 1px solid var(--line); padding-top: 20px; margin-top: 24px; }#turnList { max-height: 280px; }
+  .source-grid { grid-template-columns: 1fr; }.token-columns { grid-template-columns: repeat(3,minmax(0,1fr)); }.table-scroll { max-height: 360px; }
+}
+@media (max-width: 480px) {
+ .thread-heading { margin-bottom: 16px; }.summary { grid-template-columns: 1fr 1fr; }.full-only { display: none; }.amount { font-size: 54px; }
+  .cost-overview { gap: 10px; }.cost-overview .value { font-size: 23px; letter-spacing: -.8px; }.cost-overview .muted { font-size: 13px; word-break: keep-all; overflow-wrap: normal; text-wrap: balance; }
+  .metric-grid { gap: 12px; }.metric-grid .value { font-size: 23px; }.quota-metrics #weeklyUsed { font-size: 32px; }
+  .budget-form { grid-template-columns: 1fr; }.token-columns { grid-template-columns: repeat(2,minmax(0,1fr)); }.section-head { align-items: center; }
+  .numeric { font-size: 13px; }.details :is(td,th) { padding-right: 4px; padding-left: 4px; }
+}
+@media (max-width: 360px) {.cost-overview .value { font-size: 20px; }.account-table { min-width: 310px; } }
+:root[data-theme=dark] { color-scheme:dark;
+  --surface:var(--color-background-primary,#202020); --soft:var(--color-background-secondary,#2c2c2c);
+  --text:var(--color-text-primary,#f1f1f1); --muted:var(--color-text-secondary,#ababab);
+  --line:var(--color-border-tertiary,#393939); --selected:var(--color-background-tertiary,#333);
+  --accent:var(--color-text-success,#51d2b4); --warning:var(--color-text-warning,#efb775);
+  --cache:#48c9ac; --write:#a9ace1; --output:#80888d;
+}
+@media (prefers-color-scheme:dark) {
+  :root:not([data-theme]) { color-scheme:dark;
+  --surface:var(--color-background-primary,#202020); --soft:var(--color-background-secondary,#2c2c2c);
+  --text:var(--color-text-primary,#f1f1f1); --muted:var(--color-text-secondary,#ababab);
+  --line:var(--color-border-tertiary,#393939); --selected:var(--color-background-tertiary,#333);
+  --accent:var(--color-text-success,#51d2b4); --warning:var(--color-text-warning,#efb775);
+  --cache:#48c9ac; --write:#a9ace1; --output:#80888d;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .icon, .button, .explain { transition: background-color 120ms ease, color 120ms ease, transform 120ms ease; }
+  :is(.icon,.button,.explain):active:not(:disabled) { transform: scale(.97); }
+  .toggle-label input { transition: background-color 150ms ease; }.toggle-label input::before { transition: transform 150ms ease; }
+}
+
+/* Keep numbers aligned while numeric content changes on every poll. */
+#chartReadout { min-height: 20px; text-align:center; font-size:12px; font-variant-numeric:tabular-nums; }
+.chart-title { margin:0; }
+.columns { gap:clamp(3px,1.2vw,12px); background:repeating-linear-gradient(to top,transparent 0 39px,var(--line) 39px 40px) 0 0 / 100% calc(100% - 27px) no-repeat; }
+.column { min-width:0; padding:0; border-radius:5px; }
+.column i { border-radius:4px 4px 0 0; background:var(--output); }
+.column:last-child i { background:var(--cache); }
+.column[data-empty=true] i { background:transparent; border-bottom:2px dotted var(--muted); }
+.column:focus-visible i,.column:hover i { background:var(--text); }
+.column small { font-size:11px; font-variant-numeric:tabular-nums; overflow:hidden; white-space:nowrap; }
+#overviewView .summary>div { min-width:0; }
+#historyRows .mono { font-size:12px; }
+.section { align-items:center; min-height:30px; margin-bottom:8px; }
+.section span:first-child { color:var(--text); font-weight:550; }
+#turnList { scrollbar-gutter:auto; }
+.turn:focus-visible { outline-offset:-2px; }
+#officialThreadUsage { margin-top:20px; border-top:1px solid var(--line); }
+.toggle-label input:checked { background:var(--accent); }
+.toggle-label input:before { background:#fff; box-shadow:0 1px 3px #0001; }
+.toggle-label input:not(:checked) { background:color-mix(in srgb, var(--muted) 48%,var(--surface)); }
+.toggle-label.small-toggle { margin:0; padding:4px 0; border:0; gap:8px; flex:none; }
+.small-toggle span { color:var(--muted); }
+.recording-line { color:var(--text); font-size:13px; }
+#cloudPrivacy, #cloudBillingStatus, #cloudCoverage, #cloudSelectedMeta { font-size:12px; }
+#cloudThread { width:100%; margin:9px 0 3px; text-overflow:ellipsis; }
+.cloud-actions { font-size:13px; }
+#cloudTaskTitle, #cloudSelectedTitle, .cloud-table td { overflow-wrap:anywhere; }
+#cloudSelected { border-top:1px solid var(--line); padding:14px 0 8px; margin-top:14px; }
+#cloudSelectedTitle { margin:0; font-size:13px; }
+#cloudSelectedAmount { font-weight:550; }
+.cloud-table { table-layout:fixed; }
+.cloud-table td { font-size:13px; font-variant-numeric:tabular-nums; }
+.cloud-table th:first-child { width:38%; }
+.cloud-table :is(td,th):nth-child(2) { text-align:right; }
+.cloud-table td small { display:block; font-size:11px; color:var(--muted); }
+.cloud-table tr[aria-selected=true] td:first-child { box-shadow:inset 2px 0 var(--cache); padding-left:8px; }
+.cloud-table tr:not(:has(.row-action:enabled)) td:nth-child(2) { color:var(--muted); }
+#cloudMoreTurns { margin-top:8px; }
+.metric-grid .value { font-size:clamp(18px,4vw,27px); letter-spacing:-.035em; line-height:1.2; }
+.metric-grid .eyebrow { font-size:12px; }
+.cost-overview .muted { font-size:12px; overflow-wrap:anywhere; word-break:normal; }
+#budgetThread, .metric-grid>* { min-width:0; }
+.budget-progress { margin-top:16px; }
+.progress-caption { font-size:12px; color:var(--muted); }
+progress { display:block; margin-top:6px; width:100%; height:5px; border-radius:5px; overflow:hidden; border:0; accent-color:var(--accent); appearance:none; }
+progress::-webkit-progress-bar { background:var(--soft); }
+progress::-webkit-progress-value { background:var(--accent); border-radius:4px; }
+progress[data-over=true]::-webkit-progress-value { background:var(--warning); }
+.quota-meter { height:5px; border-radius:6px; }
+.quota-meter span { background:var(--accent); border-radius:6px; }
+.mono:not(.part-tokens) { font-family:var(--font-sans,-apple-system,BlinkMacSystemFont,system-ui,sans-serif); font-variant-numeric:tabular-nums; }
+.source-meter i,.day-column i { border-radius:4px; }
+#accountModel,#accountProject { text-overflow:ellipsis; }
+#accountTableScroll { scrollbar-gutter:auto; }
+#accountRows tr { content-visibility:auto; contain-intrinsic-size:auto 64px; }
+#accountRows .row-title { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+#accountRows .row-meta { line-height:1.4; font-size:12px; color:var(--muted); }
+#accountRows .row-meta:empty { display:none; }
+#accountRows td { vertical-align:middle; }
+details summary { list-style:none; display:flex; gap:6px; align-items:center; }
+details summary::-webkit-details-marker { display:none; }
+details summary::before { content:""; display:inline-block; width:5px; height:5px; margin:0 4px 0 2px; border:solid currentColor; border-width:1.5px 1.5px 0 0; transform:rotate(45deg); }
+details[open]>summary::before { transform:rotate(135deg); }
+#checkUpdate:hover { background:var(--soft); color:var(--text); }
+@media (max-width:759px) {
+  #conversationNav { display:grid; grid-template-columns:repeat(3,1fr); width:100%; margin-bottom:12px; }
+  .segments button { padding-inline:8px; }
+  .chart .segments button { padding-inline:7px; }
+  .account-table { min-width:0; }
+  .account-table :is(td,th):first-child { width:38%; }
+  .account-table :is(td,th):nth-child(2) { display:none; }
+  .account-table :is(td,th):nth-child(3) { width:27%; }
+  .account-table :is(td,th):last-child { width:35%; }
+  .account-table td.numeric { white-space:normal; overflow-wrap:anywhere; }
+  .quota-metrics { gap:12px; }
+}
+@media (max-width:520px) {
+  .tabs { gap:0; justify-content:space-between; }
+  .tabs button { flex:1 1 25%; min-height:37px; }
+  .tabs button[aria-selected=true]::after { left:calc(50% - 16px); right:calc(50% - 16px); }
+  .summary { gap:15px; }
+  .summary .amount { font-size:clamp(21px,6.5vw,30px); }
+  .summary .secondary { font-size:clamp(16px,5vw,23px); }
+  .cost-overview, .cloud-summary { grid-template-columns:1fr; gap:0; }
+  :is(.cost-overview,.cloud-summary)>div { display:grid; grid-template-columns:minmax(85px,auto) minmax(0,1fr); column-gap:8px; align-items:baseline; padding:9px 0; border-bottom:1px solid var(--line); }
+  :is(.cost-overview,.cloud-summary)>div:last-child { border-bottom:0; }
+  :is(.cost-overview,.cloud-summary) .value { text-align:right; font-size:19px; }
+  :is(.cost-overview,.cloud-summary) .eyebrow { color:var(--text); font-size:13px; margin:0; }
+  :is(.cost-overview,.cloud-summary) .muted { grid-column:1/-1; margin:1px 0 0; text-align:right; }
+  .breakdown { column-gap:8px; }
+  .part .money { font-family:inherit; }
+  .part-tokens { font-family:inherit; font-size:12px; }
+  .performance-stats { gap:10px; }
+  .performance-stats > div + div { padding-left:12px; }
+  .performance-stats > div { gap:1px 5px; }
+  .performance-reading strong { font-size:16px; }
+  .chart-top .segments { flex:none; }
+  .history-status { display:block; }
+  .details .history-status { margin:2px 0 0; font-size:11px; }
+  .cloud-table td { font-size:12px; }
+  .row-title,.row-meta,.account-table :is(td,th) { font-size:12px; }
+  #budgetSummary .metric-grid { grid-template-columns:1fr; }
+  #budgetSummary .metric-grid>div { display:flex; justify-content:space-between; gap:6px; align-items:baseline; }
+}
+@media (max-width:360px) {
+  .app { --pad:12px; }
+  header { gap:4px; }
+  .brand { gap:5px; font-size:16px; }
+  .release-version,.actions .update-available { font-size:11px; }
+  .actions { gap:0; }
+  .actions .icon { width:26px; }
+  .actions:has(#updateAvailable:not([hidden])) #checkUpdate { display:none; }
+  .tabs button { font-size:13px; }
+  .status { font-size:11px; }
+  .part { grid-template-columns:7px minmax(0,1fr) auto; column-gap:8px; padding-block:7px; }
+  .part-label { grid-column:2; }
+  .part-tokens { grid-column:2; text-align:left; margin-top:1px; }
+  .part .money { grid-column:3; grid-row:1 / span 2; }
+  .dot { align-self:start; margin-top:6px; }
+  .turn .num { font-size:11px; }
+  .turn .cost { font-size:12px; }
+  .section-head { gap:6px; flex-wrap:wrap; }
+  .list-tools,.range-meta { flex-wrap:wrap; }
+  #latestTurn { padding-inline:3px; }
+  .breakdown { grid-template-columns:minmax(0,1fr); }
+  .round-trigger { font-size:12px; }
+  .metric-grid .value { font-size:17px; }
+  .details { font-size:12px; }
+}
+@media (prefers-reduced-motion:no-preference) {
+  :is(.tabs,.segments) button, .turn, .bar i, .column i, summary::before { transition:background-color .14s ease,color .14s ease,flex-grow .18s ease,height .18s ease,transform .14s ease; }
+  :is(.icon,.button,.round-nav button,.round-option):active:not(:disabled) { transform:scale(.97); }
+}
+@media (forced-colors:active) {
+  [aria-selected=true],[aria-pressed=true] { outline:1px solid Highlight; outline-offset:-1px; }
+  .toggle-label input { appearance:auto; }
+}
+
+#accountView :is(.row-title, .row-meta, .muted, .eyebrow, .progress-caption, td, th) { font-size:13px; }
+.scan-status { margin:0 0 18px; }
+#accountRowCount { flex-shrink:0; }
+#accountRows .row-meta { white-space:nowrap; text-overflow:ellipsis; overflow:hidden; }
+
+.cloud-scroll { overflow:auto; scrollbar-width:thin; max-height:280px; }
+.cloud-table thead th { position:sticky; top:0; background:var(--surface); z-index:1; }
+#cloudTurnDetails { padding-top:14px; }
+#cloudTurnDetails .selected-task-title { margin-bottom:0; }
+#cloudTurnDetails .selected-task-title h2 { font-size:14px; }
+#cloudBillingStatus { margin-block:10px 4px; }
+#cloudSelected { border-top:0; }
+@media(max-width:520px){
+  #cloudTurnDetails .cloud-summary { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px 12px; margin:12px 0 8px; }
+  #cloudTurnDetails .cloud-summary>div { padding:0; display:block; border:0; }
+  #cloudTurnDetails .cloud-summary>div:last-child { grid-column:1/-1; display:flex; justify-content:space-between; align-items:baseline; }
+  #cloudTurnDetails .cloud-summary .value { text-align:left; font-size:18px; }
+  #cloudTurnDetails .cloud-summary>div:last-child .value { font-size:14px; }
+  #cloudTurnDetails .cloud-summary .eyebrow { color:var(--muted); font-size:12px; }
+  .cloud-scroll { max-height:207px; }
+}
+
+
+/* Table semantics stay intact. Only the action in the first cell is tabbable. */
+.row-action { padding:0; font:inherit; max-width:100%; text-align:inherit; overflow-wrap:anywhere; }
+.row-action:disabled { opacity:1; }
+.details tr:has(.row-action:focus-visible) { outline:2px solid var(--text); outline-offset:-2px; }
+.details .row-action:focus-visible { outline:none; }
+#budgetOverviewContent .metric-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.budget-list { margin:12px 0 0; padding:0; list-style:none; }
+.budget-list li {
+  display:grid; grid-template-columns:minmax(0,1fr) auto; gap:4px 12px; align-items:baseline;
+  padding:14px 0; border-top:1px solid var(--line); font-size:13px;
+}
+.budget-list strong { font-weight:530; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.budget-list small { color:var(--muted); font-size:12px; line-height:1.55; overflow-wrap:anywhere; }
+.budget-list :is(.budget-left,small:last-child) { text-align:right; }
+.budget-left[data-over=true] { color:var(--warning); }
+@media (max-width:540px){
+  .budget-list li { grid-template-columns:minmax(0,1fr) fit-content(47%); }
+  .budget-list small { grid-column:1 / -1; }
+  .budget-list small:last-child { text-align:left; }
+}
+
+#accountMore { width:100%; padding:12px 4px; text-align:center; color:var(--muted); }
+#sideAddress { width:100%; min-width:0; font-size:13px; }
+#sideHelp { margin: 8px 0 14px; }
+#sideLink { flex-shrink:0; }
+
+#cloudView>section:nth-child(2),#cloudRollup,#sideLink,#cloudView label,#cloudPrivacy{display:none}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--surface:#212121;--soft:#292929;--text:#eee;--muted:#aaa;--line:#414141;--selected:#333;--accent:#50cbb0}}
+</style><main class="app"><header><div class="brand"><span class="mark"><i></i><i></i><i></i><i></i></span>Gauge</div><span id="sideStatus" class="muted" role="status">\u6B63\u5728\u8BFB\u53D6\u672C\u673A\u8BB0\u5F55\u2026</span><button class="text-button" id="sideRefresh">\u5237\u65B0</button></header><section id="cloudView" >
+  <section class="workspace-section recording-section">
+    <div class="section-head"><h1>Codex Cloud</h1>
+      <label class="toggle-label small-toggle"><input type="checkbox" role="switch" id="cloudEnabled" disabled><span>\u8BB0\u5F55\u7528\u91CF</span></label>
+    </div>
+    <div class="recording-line"><i id="cloudIndicator"></i><span id="cloudRecordingStatus" role="status">\u6B63\u5728\u8BFB\u53D6\u8BB0\u5F55\u72B6\u6001\u2026</span></div>
+    <p class="muted" id="cloudPrivacy">Gauge \u8FD0\u884C\u65F6\u8BB0\u5F55\u6D3B\u8DC3\u4EFB\u52A1\u7684\u7528\u91CF\u3002\u5173\u95ED\u540E\u4FDD\u7559\u5DF2\u6709\u7EDF\u8BA1\u3002</p>
+    <div id="cloudRollup" class="metric-grid quota-metrics" hidden>
+      <div><div class="eyebrow">\u5DF2\u8BB0\u5F55 \xB7 API \u7B49\u4EF7</div><div class="value" id="cloudAllCost">\u2014</div></div>
+      <div><div class="eyebrow" id="cloudAllCount">\u5DF2\u8BB0\u5F55 tokens</div><div class="value" id="cloudAllTokens">\u2014</div></div>
+    </div>
+  </section>
+  <section class="workspace-section">
+    <div class="cloud-actions"><label for="cloudThread">\u4E91\u7AEF\u4EFB\u52A1</label>
+      <label class="toggle-label small-toggle"><input id="cloudArchived" type="checkbox"><span>\u5DF2\u5F52\u6863</span></label></div>
+    <select id="cloudThread"><option value="">\u9009\u62E9\u4EFB\u52A1</option></select>
+    <button type="button" class="text-button" id="cloudMoreThreads" hidden>\u66F4\u591A\u4EFB\u52A1</button>
+    <p class="status-copy" id="cloudListStatus" role="status"></p>
+  </section>
+  <section class="workspace-section" id="cloudTurnDetails" hidden>
+    <div class="section-head selected-task-title"><h2 id="cloudTaskTitle"></h2><button class="text-button" id="sideLink" type="button">\u72EC\u7ACB\u4FA7\u680F</button></div>
+    <div id="sideHelp" hidden><p class="muted" id="sideHint" role="status"></p><input readonly aria-label="\u672C\u673A\u4FA7\u680F\u94FE\u63A5" id="sideAddress" hidden></div>
+    <div class="metric-grid cloud-summary" id="cloudSummary" hidden>
+      <div><div class="eyebrow">\u5DF2\u8BB0\u5F55 API \u7B49\u4EF7</div><div class="value" id="cloudAmount">\u2014</div></div>
+      <div><div class="eyebrow">\u5DF2\u8BB0\u5F55 tokens</div><div class="value" id="cloudCaptured">\u2014</div></div>
+      <div><div class="eyebrow" title="\u6700\u8FD1\u4E00\u6B21\u7528\u91CF\u4E8B\u4EF6\u62A5\u544A\u7684\u4EFB\u52A1\u7D2F\u8BA1\u91CF\uFF0C\u5305\u542B\u5F00\u59CB\u8BB0\u5F55\u524D\u7684\u7528\u91CF">\u6700\u8FD1\u4E0A\u62A5\u7684\u7D2F\u8BA1 tokens</div><div class="value" id="cloudReported">\u2014</div></div>
+    </div>
+    <p class="muted" id="cloudCoverage"></p>
+    <p class="status-copy" id="cloudBillingStatus" role="status"></p>
+    <div class="cloud-scroll"><table class="details cloud-table"><thead><tr><th>\u8F6E\u6B21\u65F6\u95F4</th><th>API \u7B49\u4EF7</th><th>\u5B98\u65B9\u4F30\u7B97</th></tr></thead><tbody id="cloudTurnRows"></tbody></table></div>
+    <button type="button" class="text-button" id="cloudMoreTurns" hidden>\u66F4\u65E9\u8F6E\u6B21</button>
+    <div id="cloudSelected" hidden>
+      <div class="section-head"><h3 id="cloudSelectedTitle">\u672C\u8F6E\u7528\u91CF</h3><strong id="cloudSelectedAmount"></strong></div>
+      <div id="cloudSelectedMeta" class="muted"></div>
+      <div class="bar" id="cloudCostBar" role="img"></div><div id="cloudBreakdown" class="breakdown"></div>
+      <details class="pricing-details"><summary>\u8BA1\u4EF7\u4F9D\u636E</summary><p id="cloudFacts"></p><div id="cloudCards"></div></details>
+    </div>
+  </section>
+</section>
+</main>
+<script>(()=>{var i=e=>document.getElementById(e),c=(e,l)=>{i(e).textContent=l};function I(e,l,d,g){let u=new Map([...e.children].map(m=>[m.dataset.id,m])),k=e.firstElementChild;l.forEach((m,y)=>{let h=String(m.id),x=u.get(h);x||(x=d(m),x.dataset.id=h),g(x,m,y),u.delete(h),k!==x?e.insertBefore(x,k):k=x.nextElementSibling});for(let m of u.values())m.remove()}var re=e=>e!=null&&e!==""&&typeof e!="boolean"&&Number.isFinite(Number(e))?Number(e):null,v=e=>re(e)===null?"\\u2014":Number(e).toLocaleString("en-US"),L=e=>{if(re(e)===null)return"\\u2014";let l=Number(e),d=Math.abs(l)>0&&Math.abs(l)<1e-4;return d&&Math.abs(l)<1e-8?"<$0.00000001":"$"+l.toLocaleString("en-US",{minimumFractionDigits:4,maximumFractionDigits:d?8:4})};var j=e=>!e||e.pending?"pending":e.costComplete&&Number.isFinite(e.amount)?"complete":Number.isFinite(e.knownUsd)||(e.usd||[]).some(l=>Number(l)>0)?"partial":"unpriced",X=e=>{let l=j(e);return l==="complete"?e.amount:l==="partial"?e.knownUsd??e.usd.reduce((d,g)=>d+Number(g),0):null},Y=(e,l)=>{let d=j(e);return d==="pending"?"\\u7B49\\u5F85\\u8BB0\\u5F55":d==="unpriced"?"\\u672A\\u8BA1\\u4EF7":(e.estimatedTierRequests>0||e.defaultWriteTokens>0?"\\u2248 ":d==="partial"||e.partial?"\\u2265 ":"")+l(X(e))},Z=e=>({standard:"Standard",fast:"Fast",ultrafast:"Ultrafast",flex:"Flex",batch:"Batch"})[e]||"\\u6863\\u4F4D\\u672A\\u77E5";var de=[["input","input","\\u672A\\u7F13\\u5B58\\u8F93\\u5165"],["cached_input","cacheRead","\\u7F13\\u5B58\\u8BFB\\u53D6"],["cache_write","cacheWrite","\\u7F13\\u5B58\\u5199\\u5165"],["output","output","\\u8F93\\u51FA"]];function ge(e){let l=j(e),d=e.usd||[],g=e.costParts||{input:d[0],cached_input:e.cacheWrite?null:d[1],cache_write:e.cacheWrite?null:0,output:d[2]},u=[e.input,e.cacheRead,e.cacheWrite].every(Number.isFinite)?e.input+e.cacheRead+e.cacheWrite:null;return de.map(([k,m,y])=>{let h=e[m],x=["complete","partial"].includes(l)&&Number.isFinite(g[k])?g[k]:null,_="";return m==="cacheRead"&&u&&h&&(_=(h*100/u).toFixed(1)+"% \\u547D\\u4E2D"),m==="output"&&e.reasoning&&(_="\\u542B\\u63A8\\u7406 "+v(e.reasoning)),m==="cacheWrite"&&e.extendedWriteTokens&&(_="12 \\u5C0F\\u65F6 "+v(e.extendedWriteTokens)),{id:k,label:y,tokens:h,amount:x,note:_}})}function le(e,{bar:l,list:d,facts:g,cards:u,verifiedAt:k}){let m=ge(e),y=m.reduce((r,f)=>r+(f.amount||0),0);l.hidden=!y,l.setAttribute("aria-label","\\u8D39\\u7528\\u5360\\u6BD4 "+m.filter(r=>r.amount>0).map(r=>r.label+" "+(r.amount/y*100).toFixed(1)+"%").join("\\uFF0C")),I(l,m,()=>document.createElement("i"),(r,f)=>{r.hidden=!(f.amount>0),r.style.flexGrow=f.amount/(y||1),r.title=f.label+" \\xB7 "+L(f.amount)}),I(d,m,()=>{let r=document.createElement("div");return r.className="part",r.innerHTML='<i class="dot" aria-hidden="true"></i><div class="part-label"><span></span><small></small></div><span class="part-tokens mono"></span><span class="money mono"></span>',r},(r,f)=>{let A=r.children[1];A.firstChild.textContent=f.label,A.lastChild.textContent=f.note,A.lastChild.hidden=!f.note,r.children[2].textContent=f.tokens==null?"\\u2014":v(f.tokens)+" tokens",r.children[3].textContent=j(e)==="unpriced"?"\\u672A\\u8BA1\\u4EF7":L(f.amount)});let h=[];e.requestCount&&h.push("\\u6309\\u8BF7\\u6C42\\u8BA1\\u4EF7\\uFF0C\\u5408\\u8BA1\\u540E\\u518D\\u56DB\\u820D\\u4E94\\u5165\\u3002");let x=[...new Set((e.rateCards||[]).map(r=>r.longContextThreshold).filter(Number.isFinite))];x.length===1&&h.push("\\u5355\\u6B21\\u8BF7\\u6C42\\u8F93\\u5165\\u8D85\\u8FC7 "+v(x[0])+" tokens \\u65F6\\uFF0C\\u6574\\u6B21\\u8BF7\\u6C42\\u9002\\u7528\\u957F\\u4E0A\\u4E0B\\u6587\\u8D39\\u7387\\u3002"),e.estimatedTierRequests&&h.push(v(e.estimatedTierRequests)+" \\u6B21\\u8BF7\\u6C42\\u7F3A\\u5C11\\u660E\\u786E\\u6863\\u4F4D\\uFF0C"+(e.source==="codex-cloud-live"?"\\u6309 Standard \\u4F30\\u7B97\\u3002":"\\u6839\\u636E\\u540C\\u4E00\\u5BF9\\u8BDD\\u7684\\u76F8\\u90BB\\u8BB0\\u5F55\\u6216 Standard \\u4F30\\u7B97\\u3002")),e.defaultWriteTokens&&h.push(v(e.defaultWriteTokens)+" \\u4E2A\\u7F13\\u5B58\\u5199\\u5165 token \\u672A\\u6CE8\\u660E\\u65F6\\u957F\\uFF0C\\u6309 30 \\u5206\\u949F\\u4F30\\u7B97\\u3002"),e.longContextRequests&&h.push(v(e.longContextRequests)+" \\u6B21\\u8BF7\\u6C42\\u4F7F\\u7528\\u957F\\u4E0A\\u4E0B\\u6587\\u8D39\\u7387\\u3002"),(e.partial||j(e)==="partial")&&h.push("\\u53EA\\u8BA1\\u7B97\\u5DF2\\u8BB0\\u5F55\\u4E14\\u53EF\\u8BA1\\u4EF7\\u7684\\u8BF7\\u6C42\\u3002"),h.push("\\u8F93\\u51FA\\u5DF2\\u542B\\u63A8\\u7406\\u3002\\u91D1\\u989D\\u6309 API \\u4EF7\\u8868\\u6298\\u7B97"+(k?"\\uFF08"+String(k).slice(0,10)+"\\uFF09":"")+"\\uFF0C\\u8BA2\\u9605\\u6263\\u8D39\\u4EE5\\u5B98\\u65B9\\u8BB0\\u5F55\\u4E3A\\u51C6\\u3002"),g.textContent=h.join(" ");let _=(e.rateCards||[]).map((r,f)=>({...r,id:String(f)}));I(u,_,()=>{let r=document.createElement("div");return r.className="rate-row",r.innerHTML="<strong></strong><p></p>",r},(r,f)=>{r.firstChild.textContent=[f.model,Z(f.tier),f.context==="long"&&"\\u957F\\u4E0A\\u4E0B\\u6587",f.requests+" \\u6B21"].filter(Boolean).join(" \\xB7 "),r.lastChild.textContent="\\u6BCF\\u767E\\u4E07 tokens  \\xB7  "+de.filter(([A])=>f.rates?.[A]!=null).map(([A,,w])=>w+(A==="cache_write"&&f.cacheRetention==="12h"?"\\uFF0812 \\u5C0F\\u65F6\\uFF09":"")+" $"+Number(f.rates[A])).join("\\u3000")})}var R={login_required:"\\u8BF7\\u5148\\u5728 Codex \\u767B\\u5F55 ChatGPT \\u8D26\\u53F7\\u3002",account_changed:"\\u8D26\\u53F7\\u5DF2\\u5207\\u6362\\uFF0C\\u6B63\\u5728\\u91CD\\u65B0\\u8BFB\\u53D6\\u3002",history_unavailable:"\\u6682\\u65F6\\u65E0\\u6CD5\\u8BFB\\u53D6\\u4E91\\u7AEF\\u4EFB\\u52A1\\uFF0C\\u8BF7\\u5237\\u65B0\\u91CD\\u8BD5\\u3002",history_timeout:"\\u4E91\\u7AEF\\u4EFB\\u52A1\\u8BFB\\u53D6\\u8D85\\u65F6\\uFF0C\\u8BF7\\u5237\\u65B0\\u91CD\\u8BD5\\u3002",billing_access_unavailable:"\\u5F53\\u524D\\u8D26\\u53F7\\u65E0\\u6CD5\\u8BFB\\u53D6\\u4E91\\u7AEF\\u9010\\u8F6E\\u7ED3\\u7B97\\u3002",billing_unavailable:"\\u5B98\\u65B9\\u4F30\\u7B97\\u6682\\u4E0D\\u53EF\\u7528\\uFF0C\\u7A0D\\u540E\\u5C06\\u81EA\\u52A8\\u91CD\\u8BD5\\u3002",not_reported:"\\u5B98\\u65B9\\u6682\\u672A\\u8FD4\\u56DE\\u8FD9\\u4E9B\\u8F6E\\u6B21\\u7684\\u7ED3\\u7B97\\u91D1\\u989D\\u3002",off:"\\u8BB0\\u5F55\\u5DF2\\u5173\\u95ED",connecting:"\\u6B63\\u5728\\u8FDE\\u63A5 Codex Cloud\\u2026",reconnecting:"\\u8FDE\\u63A5\\u4E2D\\u65AD\\uFF0C\\u6B63\\u5728\\u91CD\\u8FDE\\u2026",recording_failed:"\\u672A\\u80FD\\u66F4\\u6539\\u8BB0\\u5F55\\u8BBE\\u7F6E\\uFF0C\\u8BF7\\u91CD\\u8BD5\\u3002",limited:"\\u90E8\\u5206\\u8FD0\\u884C\\u4E2D\\u7684\\u4EFB\\u52A1\\u6682\\u672A\\u8FDE\\u63A5"},ce=e=>Number.isFinite(e)?new Date(e).toLocaleString("zh-CN",{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit",hour12:!1}):"\\u65F6\\u95F4\\u672A\\u77E5",be=e=>Number.isSafeInteger(e)?"$"+(e/1e6).toLocaleString("en-US",{minimumFractionDigits:4,maximumFractionDigits:6}):"\\u6682\\u65E0\\u7ED3\\u7B97",ke=e=>["account_changed","login_required"].includes(e),ue=e=>"\\u672C\\u673A\\u5DF2\\u8BB0\\u5F55 \\xB7 "+e.slice(0,8),oe=e=>[...new Map(e.map(l=>[l.id,l])).values()];function fe(e,l=()=>null){let d=[],g=[],u="",k="",m,y={},h={},x,_,r,f=0,A=0,w=0,M=0,ee=0,G=0,U=!1,E=!1,W=!1,B=!1,q=!1,J=!1,K=!1,te=null;async function H(t,s,o){try{return(await e({name:t,arguments:s}))?._meta?.[o]??{status:"history_unavailable"}}catch{return{status:"history_unavailable"}}}function ne(){i("sideHelp").hidden=!0,i("sideAddress").value="",i("sideAddress").hidden=!0,i("sideLink").disabled=!1}i("sideLink").onclick=async()=>{let t=u,s=f;if(!t)return;ne(),i("sideLink").disabled=!0;let o=await H("open_cloud_side",{thread_id:t},"cloudSide");if(i("sideLink").disabled=!1,u!==t||s!==f)return;if(i("sideHelp").hidden=!1,!/^http:\\/\\/127\\.0\\.0\\.1:\\d+\\/#([a-f0-9]{64})$/.test(o.url)){c("sideHint","\\u4FA7\\u680F\\u6682\\u65F6\\u4E0D\\u53EF\\u7528\\uFF0C\\u8BF7\\u91CD\\u5F00\\u5BA2\\u6237\\u7AEF\\u540E\\u91CD\\u8BD5\\u3002");return}let n="\\u5728\\u4E91\\u7AEF\\u5BF9\\u8BDD\\u53F3\\u4FA7\\u70B9\\u300C+\\u300D\\u6253\\u5F00\\u6D4F\\u89C8\\u5668\\uFF0C\\u7C98\\u8D34\\u6B64\\u5730\\u5740\\u3002\\u94FE\\u63A5\\u4EC5\\u4F9B\\u672C\\u673A\\u67E5\\u770B\\u672C\\u4EFB\\u52A1\\uFF0C\\u8BF7\\u52FF\\u5206\\u4EAB\\u3002Gauge \\u670D\\u52A1\\u9000\\u51FA\\u6216\\u95F2\\u7F6E 30 \\u5206\\u949F\\u540E\\u5931\\u6548\\u3002";c("sideHint",n);try{await navigator.clipboard.writeText(o.url),u===t&&c("sideHint","\\u5730\\u5740\\u5DF2\\u590D\\u5236\\u3002"+n)}catch{if(u!==t)return;i("sideAddress").hidden=!1,i("sideAddress").value=o.url,i("sideAddress").select(),c("sideHint","\\u6309 \\u2318C \\u590D\\u5236\\u5730\\u5740\\u3002"+n)}};function se(){ne(),f++,A++,w++,E=W=U=!1,g=[],d=[],y={},h={},u=k="",_=r=null,m=void 0,M=ee=G=0,J=!1,q=!1,K=!1,te=null,c("cloudTaskTitle",""),c("cloudBillingStatus",""),c("cloudListStatus",""),O(),P(),V()}function Q(t){let s=t.session&&x&&x!==t.session;if(t.session&&(x=t.session),!s&&!ke(t.status))return!0;se();let o=s?"account_changed":t.status;return c("cloudRecordingStatus",R[o]),c("cloudListStatus",R[o]),i("cloudEnabled").disabled=o==="login_required",o==="account_changed"?M=0:M=G=Date.now(),!1}function O(){let t=i("cloudArchived").checked?[]:Object.keys(y).filter(o=>!d.some(n=>n.id===o)).map(o=>({id:o,title:ue(o)})),s=oe([{id:"",title:"\\u9009\\u62E9\\u4EFB\\u52A1"},...d,...t]);I(i("cloudThread"),s,()=>document.createElement("option"),(o,n)=>{o.value=n.id;let T=m?.watching?.includes(n.id)?"\\u8BB0\\u5F55\\u4E2D \\xB7 ":n.active?"\\u8FD0\\u884C\\u4E2D \\xB7 ":"";o.textContent=T+n.title}),i("cloudThread").value=u,i("cloudMoreThreads").hidden=!_}function P(){let{enabled:t=!1,watching:s=[],status:o,storageIssue:n}=m||{};i("cloudEnabled").disabled=B||!m||o==="login_required",i("cloudEnabled").checked=t,i("cloudIndicator").dataset.active=String(t&&(o==="listening"||o==="limited"&&s.length));let N=o==="listening"?s.length?"\\u6B63\\u5728\\u8BB0\\u5F55 "+s.length+" \\u4E2A\\u4EFB\\u52A1":"\\u8BB0\\u5F55\\u5DF2\\u5F00\\u542F\\uFF0C\\u7B49\\u5F85\\u8FD0\\u884C\\u4E2D\\u7684\\u4EFB\\u52A1":R[o];o==="limited"&&s.length&&(N="\\u6B63\\u5728\\u8BB0\\u5F55 "+s.length+" \\u4E2A\\u4EFB\\u52A1\\uFF0C\\u90E8\\u5206\\u4EFB\\u52A1\\u6682\\u672A\\u8FDE\\u63A5"),i("cloudRecordingStatus").title=m?.discoveryCapped?"\\u6BCF\\u5206\\u949F\\u6700\\u591A\\u68C0\\u67E5\\u6700\\u8FD1\\u66F4\\u65B0\\u7684 6 \\u9875\\u4EFB\\u52A1\\uFF0C\\u6BCF\\u9875\\u6700\\u591A 25 \\u4E2A\\u3002":"",n&&(N="\\u672C\\u673A\\u8BB0\\u5F55\\u6682\\u4E0D\\u53EF\\u7528\\uFF0C\\u8BF7\\u68C0\\u67E5\\u53EF\\u7528\\u7A7A\\u95F4\\u5E76\\u5237\\u65B0\\u3002"),c("cloudRecordingStatus",B?"\\u6B63\\u5728\\u66F4\\u6539\\u8BBE\\u7F6E\\u2026":N||"\\u6B63\\u5728\\u8BFB\\u53D6\\u8BB0\\u5F55\\u72B6\\u6001\\u2026");let T=Object.values(y);i("cloudRollup").hidden=T.length===0;let S=T.filter(C=>X(C)!==null),p=S.reduce((C,F)=>C+X(F),0),a=S.some(C=>C.estimatedTierRequests||C.defaultWriteTokens),b=S.length<T.length||S.some(C=>!C.costComplete||C.partial);c("cloudAllCost",S.length?(a?"\\u2248 ":b?"\\u2265 ":"")+L(p):"\\u2014"),c("cloudAllCount",T.length+" \\u4E2A\\u4EFB\\u52A1 \\xB7 tokens"),c("cloudAllTokens",v(T.reduce((C,F)=>C+F.totalTokens,0)))}function V(){i("cloudTurnDetails").hidden=!u,i("cloudMoreTurns").hidden=!r;let t=y[u];i("cloudSummary").hidden=!t,c("cloudAmount",t?Y(t,L):"\\u2014"),c("cloudCaptured",v(t?.totalTokens)),c("cloudReported",v(t?.reportedTokens));let s=[];t?(s.push("\\u5DF2\\u8BB0\\u5F55 "+v(t.capturedTurns)+" \\u8F6E\\uFF0C\\u5171 "+v(t.requestCount)+" \\u6B21\\u8BF7\\u6C42\\u3002"),t.unassignedTokens?s.push("\\u7D2F\\u8BA1\\u91CF\\u4E2D\\u6709 "+v(t.unassignedTokens)+" \\u4E2A tokens \\u6CA1\\u6709\\u9010\\u8F6E\\u660E\\u7EC6\\uFF0C\\u672A\\u6298\\u7B97\\u3002"):t.partial&&s.push("\\u90E8\\u5206\\u8BF7\\u6C42\\u8BB0\\u5F55\\u4E0D\\u5B8C\\u6574\\u3002"),t.estimatedTierRequests&&s.push(v(t.estimatedTierRequests)+" \\u6B21\\u8BF7\\u6C42\\u6309 Standard \\u4F30\\u7B97\\u3002"),t.defaultWriteTokens&&s.push("\\u672A\\u6CE8\\u660E\\u65F6\\u957F\\u7684\\u7F13\\u5B58\\u5199\\u5165\\u6309 30 \\u5206\\u949F\\u4F30\\u7B97\\u3002"),t.observedAt&&(i("cloudReported").title="\\u6700\\u540E\\u66F4\\u65B0\\u4E8E "+ce(t.observedAt))):u&&s.push("\\u5C1A\\u672A\\u6355\\u83B7\\u6B64\\u4EFB\\u52A1\\u7684\\u7528\\u91CF\\u3002\\u5B98\\u65B9\\u4F30\\u7B97\\u5355\\u72EC\\u5217\\u51FA\\u3002"),t?.counterResets&&s.push("\\u7D2F\\u8BA1\\u8BA1\\u6570\\u91CD\\u7F6E\\u8FC7\\uFF0C\\u6700\\u8FD1\\u4E0A\\u62A5\\u503C\\u53EA\\u6DB5\\u76D6\\u5F53\\u524D\\u8BA1\\u6570\\u5468\\u671F\\u3002");let o=g.filter(a=>!h[a.id]).length;o&&s.push("\\u5DF2\\u52A0\\u8F7D\\u7684\\u8F6E\\u6B21\\u4E2D\\u6709 "+o+" \\u8F6E\\u672A\\u6536\\u5230\\u8BF7\\u6C42\\u660E\\u7EC6\\u3002"),c("cloudCoverage",s.join(""));let n=[...g],N=new Set(n.map(a=>a.id)),T=Object.entries(h).filter(([a])=>!N.has(a)).map(([a,b])=>({id:a,observed:b.firstObservedAt,recordedOnly:!0}));n.push(...T);let S=a=>a.startedAt!=null?a.startedAt*1e3:a.observed;T.length&&n.sort((a,b)=>(S(b)||0)-(S(a)||0)),h[k]||(k=n.find(a=>h[a.id])?.id||"");let p=h[k];i("cloudSelected").hidden=!p,p?(c("cloudSelectedTitle","\\u6240\\u9009\\u8F6E\\u6B21 \\xB7 "+v(p.requestCount)+" \\u6B21\\u8BF7\\u6C42"),c("cloudSelectedAmount",Y(p,L)),c("cloudSelectedMeta",[p.model,p.serviceTiers?.map(Z).join(" / "),v(p.totalTokens)+" tokens",p.partial&&"\\u90E8\\u5206\\u8BB0\\u5F55"].filter(Boolean).join(" \\xB7 ")),le(p,{bar:i("cloudCostBar"),list:i("cloudBreakdown"),facts:i("cloudFacts"),cards:i("cloudCards"),verifiedAt:te})):["cloudSelectedTitle","cloudSelectedAmount","cloudSelectedMeta","cloudCostBar","cloudBreakdown","cloudFacts","cloudCards"].forEach(a=>i(a).replaceChildren()),I(i("cloudTurnRows"),n,()=>{let a=document.createElement("tr");return a.innerHTML='<td><button type="button" class="row-action"></button><small></small></td><td></td><td><span></span><small></small></td>',a.onclick=()=>{h[a.dataset.id]&&(k=a.dataset.id,V())},a.onkeydown=b=>{b.target===a&&h[a.dataset.id]&&["Enter"," "].includes(b.key)&&(b.preventDefault(),a.click())},a},(a,b)=>{let C=h[b.id],F=Number.isSafeInteger(b.usdMicros)&&!q;a.tabIndex=-1;let ie=a.children[0].firstChild;ie.disabled=!C,C?ie.setAttribute("aria-pressed",String(b.id===k)):ie.removeAttribute("aria-pressed"),a.setAttribute("aria-selected",String(b.id===k)),a.children[0].firstChild.textContent=ce(S(b)),a.children[0].lastChild.textContent=[b.recordedOnly?"\\u8BB0\\u5F55\\u65F6\\u95F4":b.status==="inProgress"&&m?.watching?.includes(u)&&b===g[0]?"\\u8FD0\\u884C\\u4E2D":"",C?v(C.totalTokens)+" tokens":"\\u672A\\u8BB0\\u5F55"].filter(Boolean).join(" \\xB7 "),a.children[1].textContent=C?Y(C,L):"\\u2014",a.children[2].firstChild.textContent=F?be(b.usdMicros):q?"\\u4E0D\\u53EF\\u8BFB":"\\u6682\\u65E0\\u7ED3\\u7B97",a.children[2].lastChild.textContent=F?[b.model,b.saved?"\\u672C\\u673A\\u5B58\\u6863":null].filter(Boolean).join(" \\xB7 "):""})}async function $(t=!1){if(B||!t&&U)return;let s=++w,o=u;U=!0,G=Date.now();let n=await H("get_cloud_recording",o?{thread_id:o}:{},"cloudRecording");if(s===w&&(U=!1,!!Q(n))){if(n.status==="history_unavailable"){c("cloudRecordingStatus","\\u6682\\u65F6\\u65E0\\u6CD5\\u8BFB\\u53D6\\u672C\\u673A\\u8BB0\\u5F55\\uFF0C\\u8BF7\\u5237\\u65B0\\u91CD\\u8BD5\\u3002");return}m=n,n.data&&(!o||n.data.threadId===o)&&(te=n.data.verifiedAt,y=n.data.threads||{},h=o?n.data.turns||{}:{}),P(),O(),V(),ae()}}function ae(){if(u||J||E||i("cloudArchived").checked)return;let t=l();t&&(y[t]||d.some(s=>s.id===t))&&D(t)}async function D(t,s="select"){let o=++A;if(s==="select"&&(ne(),u=t,g=[],r=null,k="",h={},q=!1,c("cloudTaskTitle",d.find(p=>p.id===t)?.title||(t?ue(t):"")),c("cloudBillingStatus",""),O(),V(),$(!0)),!t){W=!1;return}ee=Date.now(),W=!0,c("cloudBillingStatus","\\u6B63\\u5728\\u8BFB\\u53D6\\u9010\\u8F6E\\u7ED3\\u7B97\\u2026"),i("cloudMoreTurns").disabled=!0;let n=await H("get_cloud_turn_costs",{thread_id:t,...s==="append"?{cursor:r}:{}},"cloudTurns");if(o!==A||!Q(n))return;if(W=!1,i("cloudMoreTurns").disabled=!1,n.status!=="available"||n.threadId!==u){c("cloudBillingStatus",R[n.status]||R.history_unavailable);return}c("cloudTaskTitle",n.title||i("cloudTaskTitle").textContent),n.billingStatus==="billing_access_unavailable"?q=!0:n.billingStatus==="available"&&(q=!1);let N=g[0]?.id,T=new Set(n.turns.map(p=>p.id)),S=g.filter(p=>!T.has(p.id));g=oe(s==="append"?[...S,...n.turns]:[...n.turns,...S]),q&&(g=g.map(p=>({...p,usdMicros:null}))),(s!=="refresh"||!N||!T.has(N)||!S.length)&&(r=n.nextCursor),c("cloudBillingStatus",R[n.billingStatus]||(g.length?"":"\\u6B64\\u4EFB\\u52A1\\u6682\\u65E0\\u8F6E\\u6B21\\u3002")),V()}async function z({append:t=!1,reset:s=!1}={}){let o=++f;s&&(D(""),d=[],_=null,K=!1,O()),M=Date.now(),E=!0,i("cloudMoreThreads").disabled=!0,c("cloudListStatus","\\u6B63\\u5728\\u8BFB\\u53D6\\u4E91\\u7AEF\\u4EFB\\u52A1\\u2026");let n=await H("list_cloud_threads",{archived:i("cloudArchived").checked,...t?{cursor:_}:{}},"cloudThreads");if(o!==f||!Q(n))return;if(E=!1,i("cloudMoreThreads").disabled=!1,n.status!=="available"){c("cloudListStatus",R[n.status]||R.history_unavailable);return}let N=new Set(n.threads.map(p=>p.id)),T=!t&&K&&!!n.nextCursor&&d.some(p=>N.has(p.id)),S=T?d.filter(p=>!N.has(p.id)):[];d=oe(t?[...d,...n.threads]:[...n.threads,...S]),u&&!d.some(p=>p.id===u)&&d.unshift({id:u,title:i("cloudTaskTitle").textContent}),K=t||T,T||(_=n.nextCursor),c("cloudListStatus",d.length?"":_?"\\u672C\\u9875\\u6CA1\\u6709\\u53EF\\u663E\\u793A\\u7684\\u4EFB\\u52A1\\uFF0C\\u53EF\\u4EE5\\u7EE7\\u7EED\\u52A0\\u8F7D\\u3002":"\\u6682\\u65E0\\u4E91\\u7AEF\\u4EFB\\u52A1\\u3002"),O(),ae()}return i("cloudEnabled").onchange=async t=>{if(B)return;let s=t.target.checked;B=!0,U=!1;let o=++w;P();let n=await H("set_cloud_recording",{enabled:s},"cloudRecording");if(B=!1,!(o!==w||!Q(n))){if(n.enabled!==s||n.status==="recording_failed"){P(),c("cloudRecordingStatus",R[n.status]||R.recording_failed);return}m=n,P(),$(!0)}},i("cloudThread").onchange=t=>{J=!0,D(t.target.value)},i("cloudArchived").onchange=()=>{J=!0,z({reset:!0})},i("cloudMoreThreads").onclick=()=>{z({append:!0})},i("cloudMoreTurns").onclick=()=>{D(u,"append")},{activate(){!E&&Date.now()-M>3e4&&z(),$(!0)},tick(){let t=Date.now();!E&&t-M>=6e4&&z(),u&&!W&&t-ee>=6e4&&D(u,"refresh"),t-G>=(m?.enabled?4e3:3e4)&&$()},refresh(){z(),$(!0),u&&D(u,"refresh")},reset(){se(),x=void 0}}}var me=location.hash.slice(1);history.replaceState(null,"","/");var he=document.querySelector("#sideStatus"),pe=()=>{document.getElementById("cloudView").hidden=!0,he.textContent="\\u8FDE\\u63A5\\u5DF2\\u65AD\\u5F00\\u3002\\u8BF7\\u5728 Gauge \\u7684\\u300C\\u4E91\\u7AEF\\u300D\\u9875\\u91CD\\u65B0\\u751F\\u6210\\u4FA7\\u680F\\u94FE\\u63A5\\u3002"},ve=async({name:e})=>{if(e==="list_cloud_threads")return{_meta:{cloudThreads:{status:"available",threads:[{id:"task",title:"\\u6240\\u9009\\u4E91\\u7AEF\\u4EFB\\u52A1"}]}}};let l=e==="get_cloud_recording";if(!l&&e!=="get_cloud_turn_costs")throw Error();try{let d=await fetch(l?"/counts":"/turns",{method:"POST",headers:{Authorization:"Bearer "+me},credentials:"omit",redirect:"error"});if(!d.ok)throw Error();let g=await d.json();return l&&(document.getElementById("cloudView").hidden=!1,he.textContent="\\u53EA\\u8BFB \\xB7 "+new Date().toLocaleTimeString("zh-CN")+" \\u66F4\\u65B0"),{_meta:{[l?"cloudRecording":"cloudTurns"]:g}}}catch{throw l&&pe(),Error()}};if(!/^[a-f0-9]{64}$/.test(me))pe();else{let e=fe(ve,()=>"task");e.activate(),setInterval(()=>{document.hidden||e.tick()},4e3),document.addEventListener("visibilitychange",()=>{document.hidden||e.refresh()}),document.getElementById("sideRefresh").onclick=()=>e.refresh()}})();
+</script></html>` : ""
+});
+var updateConfig = JSON.parse(readFileSync5(new URL("./data/release.json", import.meta.url), "utf8"));
+var updates = createUpdateService({ ...updateConfig, currentVersion: plugin_default.version, dataDir: pluginDataDir() });
+var installer = createReleaseInstaller({ ...updateConfig, currentVersion: plugin_default.version, updates });
+var indexer = createIndexer({ read: () => readTelemetry("index") });
 var integration = createIntegration({
   readAccount: (request) => readTelemetry("account", request),
   readThread: (thread_id) => readTelemetry("thread", { thread_id }),
+  readPeriods: (periods) => readTelemetry("periods", { periods }),
   readQuota: () => readQuotaSnapshot(),
   estimateCapacity: estimateWeeklyCapacity,
   quotaIdentity: panelSnapshot.token
 });
+var accountPage = createAccountPages({ account: integration.account, snapshot: panelSnapshot, onScan: indexer.consider });
 var id = external_exports.string().min(1).max(200);
 var date5 = external_exports.union([external_exports.string().min(1).max(64), external_exports.number().finite()]);
 var threadSchema = { thread_id: id.optional() };
@@ -40349,9 +42172,15 @@ var accountSchema = {
 async function scopedResult(args, extra) {
   const selected = requestThread(args, extra);
   if (!selected) return needsThreadResult();
-  const usage = await integration.readThread(selected.id);
+  let usage = await integration.readThread(selected.id);
+  if (usage.usageStatus === "waiting" && !usage.scanPending && isCloudId(selected.id) && recorder.status().enabled) {
+    try {
+      usage = recordedCloudView(usage, await recorder.snapshot(selected.id));
+    } catch {
+    }
+  }
   return {
-    content: [{ type: "text", text: "Gauge \u5DF2\u8FDE\u63A5\u672C\u5730\u7528\u91CF\u3002\u91D1\u989D\u4EE5 API \u7B49\u4EF7\u8D39\u7528\u663E\u793A\u3002" }],
+    content: [{ type: "text", text: usage.source === "codex-cloud-live" ? "Gauge \u663E\u793A\u5DF2\u8BB0\u5F55\u7684\u4E91\u7AEF\u7528\u91CF\u548C API \u7B49\u4EF7\u4F30\u7B97\u3002" : "Gauge \u5DF2\u8FDE\u63A5\u672C\u5730\u7528\u91CF\u3002\u91D1\u989D\u4EE5 API \u7B49\u4EF7\u8D39\u7528\u663E\u793A\u3002" }],
     structuredContent: { live: true, threadId: usage.threadId, title: usage.title },
     _meta: { usage, contextSource: selected.source }
   };
@@ -40361,16 +42190,16 @@ function openPanel(args, extra) {
   return {
     content: [{ type: "text", text: "Gauge \u5DF2\u6253\u5F00\u3002\u7528\u91CF\u8BB0\u5F55\u51FA\u73B0\u540E\u81EA\u52A8\u66F4\u65B0\uFF0C\u8D26\u53F7\u660E\u7EC6\u53EF\u76F4\u63A5\u67E5\u770B\u3002" }],
     structuredContent: { panelReady: true, threadId: selected?.id ?? null },
-    _meta: { ui: { resourceUri: APP_URI }, threadContext: { threadId: selected?.id ?? null, source: selected?.source ?? null }, panelSnapshot: panelSnapshot.read() }
+    _meta: { ui: { resourceUri: APP_URI }, threadContext: { threadId: selected?.id ?? null, source: selected?.source ?? null }, panelSnapshot: previewSnapshot(panelSnapshot.read()) }
   };
 }
 function createMcpServer() {
-  const server = new McpServer({ name: "tokenlens", title: "Gauge", version: "0.5.10", icons: [{ src: `data:image/svg+xml,${encodeURIComponent(icon)}`, mimeType: "image/svg+xml", sizes: ["any"] }] });
+  const server = new McpServer({ name: "tokenlens", title: "Gauge", version: plugin_default.version, icons: [{ src: `data:image/svg+xml,${encodeURIComponent(icon)}`, mimeType: "image/svg+xml", sizes: ["any"] }] });
   G(server, "tokenlens-ui", APP_URI, {}, async () => ({ contents: [{
     uri: APP_URI,
     mimeType: L,
-    text: readFileSync4(new URL("./assets/tokenlens.html", import.meta.url), "utf8").replace("<script>", () => "<script>window.tokenlensSnapshot=" + JSON.stringify(panelSnapshot.read()).replaceAll("<", "\\u003c") + ";"),
-    _meta: { ui: { prefersBorder: false, csp: { connectDomains: [], resourceDomains: [] } }, "openai/widgetDescription": "Gauge \u672C\u5730\u8F6E\u6B21\u4E0E\u8D26\u53F7\u7EDF\u8BA1\u9762\u677F\u3002\u9884\u7B97\u9ED8\u8BA4\u5173\u95ED\uFF1B\u65E0\u9700\u590D\u8FF0\u754C\u9762\u3002" }
+    text: readFileSync5(new URL("./assets/tokenlens.html", import.meta.url), "utf8").replace("<script>", () => "<script>window.tokenlensSnapshot=" + JSON.stringify(previewSnapshot(panelSnapshot.read())).replaceAll("<", "\\u003c") + ";"),
+    _meta: { ui: { prefersBorder: false, csp: { connectDomains: [], resourceDomains: [] } }, "openai/widgetDescription": "Gauge \u9010\u8F6E\u7528\u91CF\u3001\u8D26\u53F7\u4E0E Cloud \u7EDF\u8BA1\u9762\u677F\u3002\u9884\u7B97\u9ED8\u8BA4\u5173\u95ED\u3002" }
   }] }));
   const readOnly = { readOnlyHint: true, destructiveHint: false, openWorldHint: false, idempotentHint: true };
   const appOnly = { ui: { visibility: ["app"] } };
@@ -40378,7 +42207,7 @@ function createMcpServer() {
     title,
     description,
     inputSchema,
-    annotations: options.write ? { readOnlyHint: false, destructiveHint: false, openWorldHint: false, idempotentHint: false } : readOnly,
+    annotations: options.write ? { readOnlyHint: false, destructiveHint: false, openWorldHint: !!options.network, idempotentHint: !!options.idempotent } : { ...readOnly, openWorldHint: !!options.network },
     _meta: options.meta || appOnly
   }, callback);
   tool(
@@ -40390,14 +42219,100 @@ function createMcpServer() {
     { meta: { ui: { resourceUri: APP_URI, visibility: ["model", "app"] }, "openai/ui": { entrypoints: [{ type: "global" }, { type: "thread" }] }, "openai/toolInvocation/invoking": "\u6253\u5F00 Gauge", "openai/toolInvocation/invoked": "Gauge \u5DF2\u6253\u5F00" } }
   );
   tool("get_usage", "\u5237\u65B0\u771F\u5B9E\u7528\u91CF", "Read current or explicitly selected thread and verified descendants; no model invocation.", threadSchema, scopedResult);
+  const cursor = external_exports.string().min(1).max(4096).optional();
+  tool(
+    "open_gauge_cloud",
+    "Gauge Cloud",
+    "Open the account-scoped Codex Cloud usage panel. No local thread required.",
+    {},
+    () => ({
+      content: [{ type: "text", text: "\u8BF7\u5728\u4E91\u7AEF\u4EFB\u52A1\u4E2D\u9009\u62E9\u8981\u67E5\u770B\u7684\u5BF9\u8BDD\u3002" }],
+      structuredContent: { panelReady: true, cloud: true, threadId: null },
+      _meta: { ui: { resourceUri: APP_URI } }
+    }),
+    { meta: { ui: { resourceUri: APP_URI, visibility: ["model", "app"] }, "openai/ui": { entrypoints: [{ type: "global" }] } } }
+  );
+  tool(
+    "list_cloud_threads",
+    "Default Cloud \u5BF9\u8BDD",
+    "List Codex Default Cloud conversations visible to the signed-in account.",
+    { cursor, archived: external_exports.boolean().optional() },
+    async (args) => ({ content: [], _meta: { cloudThreads: scopedCloud(await cloud.list(args)) } }),
+    { network: true }
+  );
+  tool(
+    "get_cloud_turn_costs",
+    "\u4E91\u7AEF\u9010\u8F6E\u8D39\u7528",
+    "Read costs by exact conversation and turn IDs from the hosted billing service.",
+    { thread_id: id.refine(isCloudId), cursor },
+    async (args) => ({ content: [], _meta: { cloudTurns: scopedCloud(await cloud.turns({ threadId: args.thread_id, cursor: args.cursor })) } }),
+    { network: true }
+  );
+  tool(
+    "get_cloud_recording",
+    "\u4E91\u7AEF\u8BB0\u5F55\u72B6\u6001",
+    "Read the current account\u2019s observed Cloud tokens and per-request API equivalents.",
+    { thread_id: id.refine(isCloudId).optional(), status_only: external_exports.boolean().optional() },
+    async (args) => {
+      try {
+        const recording = args.status_only ? recorder.status() : await recorder.snapshot(args.thread_id, true);
+        return { content: [], _meta: { cloudRecording: scopedCloud(recording) } };
+      } catch {
+        return { content: [], _meta: { cloudRecording: scopedCloud({ ...recorder.status(), storageIssue: true }) } };
+      }
+    },
+    { network: true }
+  );
+  tool("open_cloud_side", "\u751F\u6210\u5355\u4EFB\u52A1\u53EA\u8BFB\u4FA7\u680F", "Create a temporary local read-only view of one selected Cloud task.", { thread_id: id.refine(isCloudId) }, async (args) => {
+    if (process.argv.includes("--http")) throw Error("\u4EC5\u9650\u684C\u9762\u63D2\u4EF6");
+    return { content: [], _meta: { cloudSide: { url: await side.open(args.thread_id) } } };
+  }, { write: true });
+  tool(
+    "set_cloud_recording",
+    "\u5F00\u542F\u6216\u505C\u6B62\u4E91\u7AEF\u7528\u91CF\u8BB0\u5F55",
+    "Enable or disable counts-only metering of already running Codex Cloud turns for this login. Never starts a turn.",
+    { enabled: external_exports.boolean() },
+    async ({ enabled }) => {
+      try {
+        return { content: [], _meta: { cloudRecording: scopedCloud(await recorder.setEnabled(enabled)) } };
+      } catch (error62) {
+        return { content: [], _meta: { cloudRecording: { ...recorder.status(), status: error62?.code === "login_required" ? "login_required" : "recording_failed" } } };
+      }
+    },
+    { network: true, write: true, idempotent: true }
+  );
+  tool(
+    "get_official_usage",
+    "Codex \u5B98\u65B9\u7528\u91CF",
+    "Read Codex official account activity or the billing breakdown available for the given conversation.",
+    { ...threadSchema, force: external_exports.boolean().optional() },
+    async (args) => {
+      const threadId = args.thread_id === void 0 ? void 0 : requestThread(args)?.id;
+      return appResult("officialUsage", await readOfficialUsage({ threadId, force: args.force }), "\u5DF2\u8BFB\u53D6 Codex \u5B98\u65B9\u7528\u91CF\u72B6\u6001\u3002");
+    },
+    { network: true }
+  );
+  tool(
+    "get_turn_search",
+    "\u672C\u8F6E\u641C\u7D22\u8BCD",
+    "Read a short search phrase for the selected round after a click in the panel.",
+    { thread_id: id, turn_id: id },
+    async (args) => {
+      const thread = requestThread(args);
+      const phrase = await readTurnSearch({ threadId: thread.id, turnId: args.turn_id });
+      return { content: [], _meta: { turnSearch: { threadId: thread.id, turnId: args.turn_id, phrase } } };
+    }
+  );
   tool(
     "get_account_usage",
     "\u8D26\u53F7\u660E\u7EC6",
     "Read discoverable local conversations and deduplicated account analytics; current thread is not required.",
-    accountSchema,
-    async (args) => {
+    { ...accountSchema, panel: external_exports.boolean().optional(), pageToken: external_exports.string().uuid().optional() },
+    async ({ panel, pageToken, ...args }) => {
+      if (panel) return { content: [], _meta: { accountUsage: await accountPage({ ...args, pageToken }) } };
       const token = panelSnapshot.token(), startedAt = Date.now(), value = await integration.account(args);
       if (token !== panelSnapshot.token()) throw new Error("\u8D26\u53F7\u5DF2\u5207\u6362\uFF0C\u8BF7\u5237\u65B0\u3002");
+      indexer.consider(value.coverage);
       if (!Object.keys(args).some((key) => !["limit", "offset"].includes(key)) && (!args.limit || args.limit >= 500)) await panelSnapshot.save("accountUsage", value, token, startedAt, args.offset || 0);
       return appResult("accountUsage", value);
     }
@@ -40443,8 +42358,14 @@ function createMcpServer() {
     "export_account_usage",
     "\u5BFC\u51FA\u8D26\u53F7\u7EDF\u8BA1",
     "Export local counts and cost analytics without chat bodies or credentials.",
-    { ...accountSchema, format: external_exports.enum(["json", "csv"]).default("json"), filters: external_exports.object({ search: external_exports.string().optional(), model: external_exports.string().optional(), project: external_exports.string().optional(), status: external_exports.string().optional(), sort: external_exports.string().optional() }).optional() },
-    async (args) => {
+    {
+      ...accountSchema,
+      stream: external_exports.boolean().optional(),
+      cursor: external_exports.string().uuid().optional(),
+      format: external_exports.enum(["json", "csv"]).default("json"),
+      filters: external_exports.object({ search: external_exports.string().optional(), model: external_exports.string().optional(), project: external_exports.string().optional(), status: external_exports.string().optional(), sort: external_exports.string().optional() }).optional()
+    },
+    async ({ stream, cursor: cursor2, ...args }) => {
       const filters = args.filters || {};
       const query = { ...args, ...filters, export: args.format };
       delete query.filters;
@@ -40453,6 +42374,17 @@ function createMcpServer() {
       if (query.status === "partial") query.unpricedOnly = true;
       if (query.status === "unknown") query.unknownAccountOnly = true;
       delete query.status;
+      for (const field of ["model", "project", "search", "sort"]) if (!query[field]) delete query[field];
+      if (stream) {
+        const { format, ...request } = query;
+        request.exportFormat = format;
+        request.timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+        if (request.account_id) request.accountId = request.account_id;
+        if (request.thread_id) request.threadId = request.thread_id;
+        delete request.export;
+        delete request.sort;
+        return { content: [], _meta: { export: await exportsStream.next(request, cursor2) } };
+      }
       const value = await integration.account(query);
       const out = value.export;
       return appResult("export", { status: value.coverage.status, format: out.format, mimeType: out.mediaType, filename: "gauge-usage." + out.format, content: typeof out.data === "string" ? out.data : JSON.stringify(out.data, null, 2), coverage: value.coverage });
@@ -40486,7 +42418,7 @@ function createMcpServer() {
 }
 if (process.argv.includes("--http")) {
   const port = Number(process.env.PORT || 49429);
-  createServer2(async (req, res) => {
+  createServer3(async (req, res) => {
     if (req.url === "/health") {
       res.writeHead(200, { "Content-Type": "application/json" });
       res.end('{"ok":true,"live":true}');
@@ -40512,6 +42444,13 @@ if (process.argv.includes("--http")) {
   }).listen(port, "127.0.0.1", () => console.error(`Gauge MCP: http://127.0.0.1:${port}/mcp`));
 } else {
   await createMcpServer().connect(new StdioServerTransport());
+  recorder.start();
+  process.stdin.once("end", () => {
+    indexer.close();
+    side.close();
+    exportsStream.close();
+    void recorder.close();
+  });
 }
 /*! Bundled license information:
 

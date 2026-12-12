@@ -1,7 +1,12 @@
 // UI boundary: unknown is null; never derive weekly capacity from historical totals.
 export const finite = value => value !== null && value !== undefined && value !== '' && typeof value !== 'boolean' && Number.isFinite(Number(value)) ? Number(value) : null;
 export const formatNumber = value => finite(value) === null ? '—' : Number(value).toLocaleString('en-US');
-export const formatMoney = value => finite(value) === null ? '—' : '$' + Number(value).toLocaleString('en-US', {minimumFractionDigits: 4, maximumFractionDigits: 4});
+export const formatMoney = value => {
+  if (finite(value) === null) return '—';
+  const amount = Number(value), small = Math.abs(amount) > 0 && Math.abs(amount) < .0001;
+  if (small && Math.abs(amount) < .00000001) return '<$0.00000001';
+  return '$' + amount.toLocaleString('en-US', {minimumFractionDigits:4,maximumFractionDigits:small?8:4});
+};
 export const formatDate = value => {
   if (!value) return '时间未知';
   const date = new Date(typeof value === 'number' && value < 1e12 ? value * 1000 : value);
@@ -45,7 +50,7 @@ export function uniqueDiagnostics(...groups) {
   const entries=groups.flatMap(list);
   return [...new Map(entries.map(entry=>{const code=typeof entry==='string'?entry:entry?.code??entry?.message;return [code,entry];}).filter(([code])=>code)).values()];
 }
-export const formatOverviewMoney=value=>finite(value)===null?'—':'$'+Number(value).toLocaleString('en-US',{minimumFractionDigits:Math.abs(Number(value))>=1?2:4,maximumFractionDigits:Math.abs(Number(value))>=1?2:4});
+export const formatOverviewMoney=value=>finite(value)===null?'—':Math.abs(Number(value))<1?formatMoney(value):'$'+Number(value).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
 export function normalizeConversation(row, index=0) {
   const cost=normalizeCost(row);
   return {
@@ -61,7 +66,7 @@ export function normalizeConversation(row, index=0) {
 export function filterConversations(rows, {search='',model='',project='',status='',sort='recent'}={}) {
   const needle=search.trim().toLocaleLowerCase();
   const filtered=rows.filter(row => {
-    const searchable=[row.title,row.id,row.project,row.model,row.accountId].filter(Boolean).join(' ').toLocaleLowerCase();
+    const searchable=needle && [row.title,row.id,row.project,row.model,row.accountId].filter(Boolean).join(' ').toLocaleLowerCase();
     return (!needle||searchable.includes(needle))&&(!model||row.model===model||list(row.modelNames).includes(model))&&(!project||row.project===project)&&
       (!status || status==='archived'&&row.archived || status==='agents'&&row.parentThreadId || status==='unknown'&&!row.accountId || status==='partial'&&!row.complete);
   });

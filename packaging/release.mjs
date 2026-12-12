@@ -25,7 +25,7 @@ const files = ['plugin/.codex-plugin/plugin.json', 'plugin/.mcp.json', 'plugin/s
   'plugin/assets/icon.svg', 'plugin/assets/tokenlens.html', 'plugin/data/prices.json', 'plugin/data/release.json',
   ...readdirSync('plugin/scripts').filter(name=>name.endsWith('.py')).map(name=>'plugin/scripts/'+name),
   'plugin/bin/launch.sh', '.agents/plugins/marketplace.json',
-  'README.md', 'RELEASE-ACCEPTANCE.md', 'DISTRIBUTION.md', 'THIRD-PARTY-NOTICES.md', 'packaging/manage.sh'];
+  'CHANGELOG.md', 'RELEASE-ACCEPTANCE.md', 'DISTRIBUTION.md', 'THIRD-PARTY-NOTICES.md', 'packaging/manage.sh'];
 for (const file of files) {
   const target = join(stage, file);
   mkdirSync(resolve(target, '..'), {recursive:true});
@@ -33,12 +33,12 @@ for (const file of files) {
 }
 // Ship the same first-time user guide as the public repository.
 copyFileSync(join(root,'packaging/PUBLIC-README.md'),join(stage,'README.md'));
-for (const file of ['INSTALL.md','UPDATE.md']) copyFileSync(join(root,'packaging',file),join(stage,file));
+for (const file of ['INSTALL.md','UPDATE.md','RELEASE-NOTES.md']) copyFileSync(join(root,'packaging',file),join(stage,file));
 for (const file of ['INSTALL.md','UPDATE.md','MAINTENANCE.md']) {
   copyFileSync(join(root,'packaging',file),join(stage,'packaging',file));
 }
 mkdirSync(join(stage,'docs/images'),{recursive:true});
-for (const file of ['round-usage.png','conversation-budget.png','budget-setup.png']) {
+for (const file of ['round-usage.png','conversation-budget.png','budget-setup.png','cloud-dark.png','trend-dark.png']) {
   copyFileSync(join(root,'docs/images',file),join(stage,'docs/images',file));
 }
 if (!lstatSync('plugin/runtime/darwin-arm64/node.gz').isFile()) throw new Error('Run npm run runtime:mac first.');

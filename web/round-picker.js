@@ -84,9 +84,9 @@ export function createRoundPicker({ trigger, list, onSelect }) {
         option.innerHTML = '<span></span><small></small><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4 10-10"/></svg>';
         option.onclick = () => choose(option.dataset.id);
         return option;
-      }, (option, turn) => {
+      }, (option, turn, index) => {
         option.setAttribute('aria-selected', String(turn.id === selected));
-        option.dataset.number = String(turns.indexOf(turn) + 1);
+        option.dataset.number = String(index + 1);
         option.children[0].textContent = turn.title;
         option.children[1].textContent = turn.id === currentId ? '本轮' : '';
       });

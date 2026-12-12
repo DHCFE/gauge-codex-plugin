@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { mkdtemp, rm, open } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, isAbsolute, join } from 'node:path';
 import { compareVersions } from './update-service.mjs';
 
 const execute = promisify(execFile);
@@ -26,8 +26,22 @@ export function createReleaseInstaller({ repository, currentVersion, updates, fe
       ...['/Applications',join(env.HOME || '', 'Applications')].flatMap(root=>['Codex','ChatGPT'].map(app=>join(root,app+'.app/Contents/Resources/codex-cli/bin/codex')))];
     const cli = candidates.find(path=>path && existsSync(path));
     if (!cli) fail('未找到客户端内置安装程序，请更新 Codex 客户端后重试。');
-    const list = async()=>JSON.parse((await run(cli,['plugin','marketplace','list','--json'])).stdout).marketplaces;
-    const source = (await list()).find(row=>row.name==='tokenlens-local');
+    async function gaugeSource() {
+      // Global marketplace enumeration can fail because of an unrelated
+      // removed folder. Resolve this plugin directly from the scoped list.
+      const result=JSON.parse((await run(cli,['plugin','list','--marketplace','tokenlens-local','--json'])).stdout);
+      const rows=[...(result.installed||[]),...(result.available||[])];
+      if (rows.some(r=>r.name!=='tokenlens-prototype'||(r.marketplaceName&&r.marketplaceName!=='tokenlens-local')))
+        fail('现有来源包含其他插件，无法自动更新。');
+      const row=rows[0], ref=row?.marketplaceSource;
+      const root=ref?.sourceType==='local' ? ref.source :
+        ref?.sourceType==='git' && row.source?.path ? dirname(row.source.path) : null;
+      if (root && isAbsolute(root)) return {root,marketplaceSource:ref};
+      // Older CLI versions may only supply root metadata via this method.
+      const all=JSON.parse((await run(cli,['plugin','marketplace','list','--json'])).stdout);
+      return all.marketplaces.find(candidate=>candidate.name==='tokenlens-local');
+    }
+    const source = await gaugeSource();
     if (!source?.root) fail('未找到现有 Gauge 来源，请通过安装说明修复。');
     const catalog = JSON.parse(readFileSync(join(source.root,'.agents/plugins/marketplace.json'),'utf8'));
     if (catalog.name !== 'tokenlens-local' || catalog.plugins?.length !== 1 || catalog.plugins[0].name !== 'tokenlens-prototype') fail('现有来源包含其他插件，无法自动更新。');
@@ -38,7 +52,7 @@ export function createReleaseInstaller({ repository, currentVersion, updates, fe
       const origin = (await run('/usr/bin/git',['-C',source.root,'remote','get-url','origin'])).stdout.trim().replace(/\.git$/,'');
       if (![ `https://github.com/${repository}`, `git@github.com:${repository}` ].includes(origin)) fail('Git 来源与官方 Gauge 仓库不符。');
       await run(cli,['plugin','marketplace','upgrade','tokenlens-local']);
-      const refreshed = (await list()).find(row=>row.name==='tokenlens-local');
+      const refreshed = await gaugeSource();
       const actual = JSON.parse(readFileSync(join(refreshed.root,'plugin/.codex-plugin/plugin.json'),'utf8'));
       if (actual.version !== version) fail('Git 来源可能固定在旧版本，请调整来源版本后重试。');
       await run(cli,['plugin','add','tokenlens-prototype@tokenlens-local']);

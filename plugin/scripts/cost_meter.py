@@ -8,16 +8,17 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import re
 import stat
 import time
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 
-VERSION = "0.5.3"
-ROOT = Path(__file__).resolve().parents[1]
+VERSION = "0.6.0"
+ROOT = Path(os.environ.get("TOKENLENS_ROOT", Path(__file__).resolve().parents[1]))
 FIELDS = ("input_tokens", "cached_input_tokens", "cache_write_input_tokens",
           "output_tokens", "reasoning_output_tokens", "total_tokens")
 MAX_LINE = 4 * 1024 * 1024
@@ -70,6 +71,26 @@ def label(value):
     return value if isinstance(value, str) and ID.fullmatch(value) else None
 
 
+def cache_retention(payload):
+    """Only retain explicit lifetime evidence. Codex's normal counters omit it."""
+    value = payload.get("prompt_cache_retention") or payload.get("cache_retention")
+    if value is None:
+        return None
+    return value if value in ("30m", "12h") else "unknown"
+
+
+def timestamp_ms(value):
+    if type(value) in (int, float):
+        return value if math.isfinite(value) and 0 <= value <= 253402300799999 else None
+    if isinstance(value, str):
+        try:
+            dt = datetime.fromisoformat(value.replace("Z", "+00:00"))
+            return dt.timestamp() * 1000 if dt.tzinfo is not None else None
+        except (ValueError, OverflowError):
+            pass
+    return None
+
+
 def fresh():
     return {"version": 2, "cursor": None, "current_turn": None, "model": None,
             "provider": None, "effort": None, "turns": {}, "legacy_total": None,
@@ -90,7 +111,8 @@ def turn(state, turn_id):
 def segment(state, counters, raw, request_known, model=None):
     return {"usage": counters, "model": label(model) or state["model"],
             "provider": state["provider"], "request_known": request_known,
-            "cache_write_known": "cache_write_input_tokens" in raw}
+            "cache_write_known": "cache_write_input_tokens" in raw,
+            "cache_retention": cache_retention(raw)}
 
 
 def ingest(state, obj, session_id):
@@ -137,6 +159,10 @@ def ingest(state, obj, session_id):
         if t["native_total"] and any(cumulative[k] < t["native_total"][k] for k in FIELDS):
             warn(t, "Native per-turn counters decreased; usage needs review.")
         entry = segment(state, counters, p["usage"], True, p.get("model"))
+        entry["cache_retention"] = cache_retention(p) or entry["cache_retention"]
+        import service_tiers
+        entry["service_tier"] = service_tiers.request_tier(p)
+        entry["timestamp"] = obj.get("timestamp") or p.get("timestamp")
         if state["current_turn"] != tid and not label(p.get("model")):
             entry["model"] = None
         t["native"][rid] = entry
@@ -187,6 +213,7 @@ def ingest(state, obj, session_id):
                 delta = last
             if delta and delta["total_tokens"]:
                 t["fallback"].append(segment(state, delta, info.get("last_token_usage") or {}, delta == last))
+                t["fallback"][-1]["timestamp"] = obj.get("timestamp") or p.get("timestamp")
                 if delta != last:
                     warn(t, "Request boundaries are missing for part of this turn; those tokens are unpriced.", "fallback_warnings")
 
@@ -283,13 +310,19 @@ class Prices:
             for factor in model.get("standard_multipliers", {}).values():
                 if not Decimal(factor).is_finite() or Decimal(factor) <= 0:
                     raise MeterError("Price multipliers must be finite and positive.")
+            for tier_name, promotion in model.get("multiplier_promotions", {}).items():
+                if tier_name not in model.get("standard_multipliers", {}) or timestamp_ms(promotion.get("before")) is None:
+                    raise MeterError("Promotional prices require a known tier and an explicit expiry.")
+                factor = Decimal(promotion["factor"])
+                if not factor.is_finite() or factor <= 0:
+                    raise MeterError("Price multipliers must be finite and positive.")
             for rates in model["tiers"].values():
                 for context in rates.values():
                     for amount in context.values():
                         if amount is not None and (not Decimal(str(amount)).is_finite() or Decimal(str(amount)) < 0):
                             raise MeterError("Prices must be finite non-negative numbers.")
 
-    def cost_parts(self, seg):
+    def cost_parts(self, seg, rate_groups=None):
         """Price each category with this request's model, tier and context length."""
         u = seg["usage"]
         if not u["total_tokens"]:
@@ -312,6 +345,13 @@ class Prices:
         if not tier and requested in model.get("standard_multipliers", {}):
             tier = model["tiers"]["standard"]
             multiplier = Decimal(model["standard_multipliers"][requested])
+            promotion = model.get("multiplier_promotions", {}).get(requested)
+            if promotion:
+                observed_at = timestamp_ms(seg.get("timestamp"))
+                if observed_at is None:
+                    return None, "Request timestamp is missing for time-dependent pricing."
+                if observed_at < timestamp_ms(promotion["before"]):
+                    multiplier = Decimal(promotion["factor"])
         if not tier:
             return None, "Pricing tier unavailable for this model."
         threshold = model.get("long_context_threshold")
@@ -328,7 +368,25 @@ class Prices:
                 rate = rates.get(key)
                 if rate is None:
                     return None, "A required token rate is unavailable."
-                amounts[key] = Decimal(tokens) * Decimal(str(rate)) * multiplier / Decimal(1_000_000)
+                retention_factor = 1
+                if key == "cache_write":
+                    lifetime = seg.get("cache_retention")
+                    if lifetime not in (None, "30m", "12h"):
+                        return None, "Cache retention is unsupported."
+                    retention_factor = 2 if lifetime == "12h" else 1
+                amounts[key] = Decimal(tokens) * Decimal(str(rate)) * multiplier * retention_factor / Decimal(1_000_000)
+        if rate_groups is not None:
+            # Derive the displayed price list from the very rates used above,
+            # including date-limited multipliers and explicit cache retention.
+            retention = '12h' if u['cache_write_input_tokens'] and seg.get('cache_retention') == '12h' else '30m'
+            group = (name, requested, context, retention, multiplier)
+            if group not in rate_groups:
+                effective = {k: money(Decimal(str(v)) * multiplier * (2 if k == 'cache_write' and retention == '12h' else 1))
+                             for k, v in rates.items() if v is not None}
+                rate_groups[group] = {'model': name, 'tier': requested, 'context': context,
+                                      'cacheRetention': retention, 'rates': effective, 'requests': 0,
+                                      'longContextThreshold': threshold}
+            rate_groups[group]['requests'] += 1
         return amounts, None
 
     def cost(self, seg):
@@ -362,9 +420,10 @@ def summarize_turn(t, prices):
     observed, priced, amounts = zero(), zero(), zero_costs()
     source_warnings = t["warnings"] + ([] if t["native"] else t.get("fallback_warnings", []))
     notes = list(source_warnings)
+    rate_groups = {}
     for seg in segments:
         observed = add(observed, seg["usage"])
-        parts, reason = prices.cost_parts(seg)
+        parts, reason = prices.cost_parts(seg, rate_groups)
         if parts is None:
             if reason not in notes:
                 notes.append(reason)
@@ -380,6 +439,14 @@ def summarize_turn(t, prices):
     writes_known = all(s["cache_write_known"] for s in segments)
     tiers = {s.get("service_tier") or "unknown" for s in segments} if prices.tier == "observed" else set()
     return {"usage": total if t["seen_usage"] else None,
+            "request_count": len(segments),
+            "estimated_tier_requests": sum(s.get("tier_estimated", False) for s in segments),
+            "long_context_requests": sum(card['requests'] for card in rate_groups.values() if card['context'] == 'long'),
+            "rate_cards": list(rate_groups.values()),
+            "default_write_tokens": sum(s["usage"]["cache_write_input_tokens"] for s in segments
+                                        if s.get("cache_retention") is None),
+            "extended_write_tokens": sum(s["usage"]["cache_write_input_tokens"] for s in segments
+                                         if s.get("cache_retention") == "12h"),
             "source": "native-turn-usage" if t["native_total"] else "cumulative-delta",
             "usd": money(cost) if complete else None, "known_usd": money(cost),
             "priced_tokens": priced["total_tokens"], "cost_complete": complete,

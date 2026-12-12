@@ -26,13 +26,16 @@ from zoneinfo import ZoneInfo
 
 import cost_meter as m
 import service_tiers
+import rollouts
+import performance
 from agent_usage import lineage
 
-REVISION = 4
+REVISION = 5
 ENVELOPE_TYPE = re.compile(rb'^\s*\{\s*(?:"(?:timestamp|ordinal)"\s*:\s*(?:"[^"]*"|\d+)\s*,\s*)*"type"\s*:\s*"([^"]+)"')
 NON_TELEMETRY = {b'response_item', b'compacted', b'world_state'}
+ITEM_BODY = re.compile(rb'^\s*,\s*(?:"(?:timestamp|ordinal)"\s*:\s*(?:"[^"]*"|\d+)\s*,\s*)*"payload"\s*:\s*\{\s*"type"\s*:\s*"item_completed"')
 MAX_FILES = 20000
-MAX_SCAN_BYTES = 64 * 1024 * 1024
+MAX_SCAN_BYTES = 320 * 1024 * 1024
 MAX_FILE_BYTES = 16 * 1024 * 1024
 SCAN_SECONDS = 3.0
 
@@ -109,6 +112,7 @@ def record(state, row, raw, key, source, known=True, ownership='owned', **extra)
            'accountEvidence': 'request-telemetry' if identity(p) else state.get('accountEvidence') or meta.get('accountEvidence', 'account-telemetry' if meta['accountId'] else 'not-recorded'), 'billingPoolId': m.label(p.get('billing_pool_id')) or m.label(p.get('rate_limit_id')) or state['billingPoolId'] or meta['billingPoolId'],
            'billingMode': m.label(p.get('billing_mode')) or state['billingMode'] or meta['billingMode'],
            'recordedServiceTier': service_tiers.request_tier(p),
+           'cacheRetention': m.cache_retention(p) or m.cache_retention(raw),
            'requestKnown': known, 'cacheWriteKnown': 'cache_write_input_tokens' in raw,
            'reasoningKnown': 'reasoning_output_tokens' in raw, 'timeRangeKnown': known,
            **extra}
@@ -159,6 +163,8 @@ def ingest(state, row):
             if raw:
                 state['inherited'] = m.usage(raw)
         return []
+    if kind == 'event_msg' and p.get('type') in ('task_started', 'task_complete', 'item_completed'):
+        performance.capture(state, row, safe_stamp)
     if kind == 'turn_context':
         state['turn'] = m.label(p.get('turn_id')) or state['turn']
         state['model'] = m.label(p.get('model'))
@@ -234,8 +240,13 @@ def ingest(state, row):
             return []
         total = m.usage(info['total_token_usage'])
         last_raw = info.get('last_token_usage')
-        last = m.usage(last_raw) if last_raw else None
         prev = state['prev']
+        # A context-size heartbeat can carry a synthetic, unsplit "last"
+        # count. An unchanged validated cumulative counter owns no new cost.
+        if prev == total and isinstance(last_raw, dict) and all(
+                type(last_raw.get(k, 0)) is int and last_raw.get(k, 0) == 0 for k in m.FIELDS[:-1]):
+            return []
+        last = m.usage(last_raw) if last_raw else None
         state['latestTotal'] = total
         related = meta['parentThreadId'] or meta['forkedFromId'] or meta['historyBaseId'] or state['embedded']
         ownership = 'owned'
@@ -299,21 +310,26 @@ def schema(db):
 def scan_file(path, db, allowance, deadline, force=False):
     cached = db.execute('SELECT state FROM account_files WHERE path=?', (str(path),)).fetchone()
     state = json.loads(cached[0]) if cached else fresh()
-    fd = os.open(path, os.O_RDONLY | getattr(os, 'O_NONBLOCK', 0) | getattr(os, 'O_NOFOLLOW', 0))
-    with os.fdopen(fd, 'rb') as f:
-        st = os.fstat(f.fileno())
-        if not stat.S_ISREG(st.st_mode):
-            raise ValueError('Not a regular transcript')
+    compressed = rollouts.compressed(path)
+    with rollouts.open_rollout(path) as (f, st):
         sig = [st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns]
         c = state.get('cursor')
         reset = (force or state.get('revision') != REVISION or not c or c['identity'] != sig[:2]
-                 or st.st_size < c['offset'] or m.tail_hash(f, c['offset']) != c['anchor']
-                 or (st.st_size == c['offset'] and st.st_mtime_ns != c['mtime']))
+                 or bool(c.get('compressed')) != compressed)
+        if not reset:
+            if compressed:
+                # Immutable compressed files have physical signatures and
+                # logical cursors. Never compare a decoded offset to zip size.
+                reset = c['mtime'] != st.st_mtime_ns or c.get('size') != st.st_size
+            else:
+                reset = (st.st_size < c['offset'] or m.tail_hash(f, c['offset']) != c['anchor']
+                         or (st.st_size == c['offset'] and st.st_mtime_ns != c['mtime']))
         if reset:
             state = fresh()
             db.execute('DELETE FROM account_records WHERE path=?', (str(path),))
         offset = state['cursor']['offset'] if state['cursor'] else 0
-        f.seek(offset)
+        if f.seek(offset) != offset:
+            raise ValueError('Invalid rollout cursor')
         start = offset
         state['pending'], state['limited'] = False, False
         while f.tell() - start < allowance and time.monotonic() < deadline:
@@ -331,7 +347,7 @@ def scan_file(path, db, allowance, deadline, force=False):
                     state['line'] += 1
                 continue
             if not line.endswith(b'\n'):
-                if f.tell() == st.st_size and len(line) <= m.MAX_LINE:
+                if len(line) <= m.MAX_LINE and (compressed or f.tell() == st.st_size):
                     f.seek(line_start)
                     state['pending'] = True
                     break
@@ -342,6 +358,10 @@ def scan_file(path, db, allowance, deadline, force=False):
                     break
                 envelope = ENVELOPE_TYPE.match(line[:512])
                 allowed = envelope is not None and envelope.group(1) in NON_TELEMETRY
+                if envelope and envelope[1] == b'event_msg' and ITEM_BODY.match(line[envelope.end():1024]):
+                    # Tool/image item bodies do not carry billable requests.
+                    state['timingPartial'] = True
+                    allowed = True
                 state['oversize'] = not allowed
                 continue
             decoded = None
@@ -361,7 +381,7 @@ def scan_file(path, db, allowance, deadline, force=False):
                             # Late duplicates sometimes acquire a new timestamp.
                             prior = json.loads(old[0])
                             tier = service_tiers.merge((prior.get('recordedServiceTier'), rec.get('recordedServiceTier')))
-                            if any(prior.get(k) != rec.get(k) for k in ('usage', 'model', 'provider', 'accountId', 'billingPoolId', 'turnId', 'rootTurnId')):
+                            if any(prior.get(k) != rec.get(k) for k in ('usage', 'model', 'provider', 'accountId', 'billingPoolId', 'turnId', 'rootTurnId', 'cacheRetention')):
                                 note(state, 'conflicting-request-record')
                                 # A conflicted request is quarantined in every
                                 # consumer, including the live sidebar.
@@ -380,14 +400,27 @@ def scan_file(path, db, allowance, deadline, force=False):
                 else:
                     note(state, 'invalid-telemetry-record')
             state['line'] += 1
-        if state['oversize'] is not None:
-            state['pending'] = True
-        if f.tell() < st.st_size and not state['pending']:
-            state['limited'] = True
+        # An oversized payload can span several indexing passes. An incomplete
+        # line at the current EOF needs new bytes; a cursor in the middle of a
+        # complete line still has work and must schedule another bounded pass.
+        if not state['pending']:
+            more = bool(f.peek(1)) if compressed else f.tell() < st.st_size
+            if more:
+                state['limited'] = True
+            elif state['oversize'] is not None:
+                state['pending'] = True
         offset = f.tell()
-        state['cursor'] = {'identity': sig[:2], 'offset': offset, 'anchor': m.tail_hash(f, offset), 'mtime': st.st_mtime_ns}
-        if os.fstat(f.fileno()).st_size != st.st_size:
+        state['cursor'] = {'identity': sig[:2], 'offset': offset, 'mtime': st.st_mtime_ns}
+        if compressed:
+            logical = rollouts.frame_size(path) if state['limited'] else offset
+            state['cursor'].update(compressed=True, size=st.st_size, logicalSize=logical or offset)
+        else:
+            state['cursor']['anchor'] = m.tail_hash(f, offset)
+        end_size = os.fstat(f.fileno()).st_size
+        if end_size != st.st_size:
             state['pending'] = True
+            if end_size > st.st_size and not compressed and offset < end_size:
+                state['limited'] = True
         try:
             end = path.stat()
             if (end.st_dev, end.st_ino) != (st.st_dev, st.st_ino):
@@ -400,14 +433,14 @@ def scan_file(path, db, allowance, deadline, force=False):
     return state, offset - start
 
 
-def refresh(home, db, request):
+def refresh(home, db, request, eligible=None):
     deadline, paths, issues = time.monotonic() + SCAN_SECONDS, [], []
     discovery_complete = True
     for root in (home / 'sessions', home / 'archived_sessions'):
         if not root.exists():
             continue
         try:
-            for path in root.rglob('*.jsonl'):
+            for path in rollouts.paths(root):
                 if len(paths) >= MAX_FILES or time.monotonic() >= deadline:
                     discovery_complete = False
                     break
@@ -435,13 +468,14 @@ def refresh(home, db, request):
         return (not relevant, old[2] if old else 0, -modified, str(path))
     paths.sort(key=scan_priority)
     used, scanned, unchanged, deferred = 0, 0, 0, 0
+    valid = set()
     for path in paths:
         try:
             st = path.stat()
             sig = [st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns]
             old = cached.get(str(path))
             if old and old[1].get('meta') and not old[1]['meta'].get('accountId') and not old[1].get('identityProbeRevision'):
-                with path.open('rb') as head:
+                with rollouts.open_rollout(path) as (head, _):
                     header_row = json.loads(head.readline(m.MAX_LINE + 1))
                 payload = header_row.get('payload', {})
                 explicit = identity(payload)
@@ -453,20 +487,28 @@ def refresh(home, db, request):
                 old[1]['identityProbeRevision'] = 1
                 db.execute('UPDATE account_files SET state=? WHERE path=?', (json.dumps(old[1]), str(path)))
             repair_model = bool(old and not old[1].get('modelIndexRevision') and db.execute("SELECT 1 FROM account_records WHERE path=? AND json_extract(record,'$.source')='native-request' AND json_extract(record,'$.model') IS NULL LIMIT 1", (str(path),)).fetchone())
-            if old and not repair_model and old[1].get('revision') == REVISION and old[0] == sig and not old[1]['pending'] and not old[1]['limited'] and not request.get('forceRescan'):
+            same_file = old and not repair_model and old[1].get('revision') == REVISION and old[0] == sig
+            if same_file and not old[1]['pending'] and not old[1]['limited'] and not request.get('forceRescan'):
                 unchanged += 1
+                valid.add(str(path))
                 continue
             if used >= MAX_SCAN_BYTES or time.monotonic() >= deadline:
                 deferred += 1
+                if same_file and not request.get('forceRescan'):
+                    valid.add(str(path))
                 continue
             db.execute('SAVEPOINT account_scan')
             try:
-                _, amount = scan_file(path, db, min(MAX_FILE_BYTES, MAX_SCAN_BYTES - used), deadline, bool(request.get('forceRescan') or repair_model))
+                state, amount = scan_file(path, db, min(MAX_SCAN_BYTES if rollouts.compressed(path) else MAX_FILE_BYTES, MAX_SCAN_BYTES - used), deadline, bool(request.get('forceRescan') or repair_model))
             except Exception:
                 db.execute('ROLLBACK TO account_scan')
                 db.execute('RELEASE account_scan')
                 raise
             db.execute('RELEASE account_scan')
+            if any(k in state['issues'] for k in ('file-replaced-during-scan', 'file-disappeared-during-scan')):
+                issues.append('transcript-unreadable')
+            else:
+                valid.add(str(path))
             used += amount
             scanned += 1
         except (OSError, ValueError, sqlite3.Error):
@@ -475,11 +517,16 @@ def refresh(home, db, request):
         issues.append('discovery-incomplete')
     if deferred:
         issues.append('scan-deferred')
-    file_states = [(json.loads(signature), json.loads(raw)) for signature, raw in db.execute('SELECT signature,state FROM account_files')]
-    remaining = sum(max(0, sig[2] - (state.get('cursor') or {}).get('offset', 0)) for sig, state in file_states)
+    # Keep interrupted caches for a future retry, but never show obsolete
+    # charges for an unreadable, replaced or undiscovered source.
+    if eligible is not None:
+        eligible.extend(valid)
+    file_states = [(json.loads(signature), json.loads(raw))
+                   for p, signature, raw in db.execute('SELECT path,signature,state FROM account_files') if p in valid]
+    remaining = sum(rollouts.remaining(state, sig[2]) for sig, state in file_states)
     catchup = sum(state.get('limited', False) for _, state in file_states)
     pending_tails = sum(state.get('pending', False) for _, state in file_states)
-    return {'scanCaughtUp': discovery_complete and not deferred and not catchup and not pending_tails,
+    return {'scanCaughtUp': discovery_complete and not deferred and not catchup and not pending_tails and 'transcript-unreadable' not in issues,
             'filesCatchupPending': catchup, 'filesWithPendingTail': pending_tails, 'bytesRemaining': remaining,
             'discoveryComplete': discovery_complete, 'filesDiscovered': len(paths), 'filesScanned': scanned,
             'filesUnchanged': unchanged, 'filesDeferred': deferred, 'bytesRead': used, 'issues': sorted(set(issues))}
@@ -505,9 +552,15 @@ def canonical(db, paths=None, include_inherited=True):
                     threads[sid]['metadataConflict'] = True
                     threads[sid]['issues'].append('conflicting-session-metadata')
         else:
-            threads[sid] = dict(meta, archived=True, sourceFiles=0, metadataConflict=False, issues=[])
+            threads[sid] = dict(meta, archived=True, sourceFiles=0, metadataConflict=False, issues=[], historyOnly=True)
         threads[sid]['sourceFiles'] += 1
         threads[sid]['archived'] &= 'archived_sessions' in Path(path).parts
+        # Some compressed child snapshots consist solely of the inherited
+        # prefix. No independent turn ever started in that file.
+        threads[sid]['historyOnly'] &= bool(
+            meta.get('boundary') and meta['boundary'] == state.get('line')
+            and not state['turnOrder'] and not state['limited'] and not state['pending']
+            and not state['issues'] and (rollouts.compressed(Path(path)) or 'archived_sessions' in Path(path).parts))
         threads[sid]['issues'] = sorted(set(threads[sid]['issues'] + state['issues']))
         issues.extend(state['issues'])
         if state['pending']:
@@ -532,7 +585,7 @@ def canonical(db, paths=None, include_inherited=True):
         rec = copies[0]
         rec['sourceCopies'] = len(copies)
         rec['recordedServiceTier'] = service_tiers.merge(c.get('recordedServiceTier') for c in copies)
-        if rec.get('conflict') or any(any(c.get(k) != rec.get(k) for k in ('usage', 'model', 'provider', 'accountId', 'billingPoolId', 'ownership', 'timeRangeKnown', 'turnId', 'rootTurnId')) for c in copies[1:]):
+        if rec.get('conflict') or any(any(c.get(k) != rec.get(k) for k in ('usage', 'model', 'provider', 'accountId', 'billingPoolId', 'ownership', 'timeRangeKnown', 'turnId', 'rootTurnId', 'cacheRetention')) for c in copies[1:]):
             rec['conflict'] = True
             rec['accountId'] = None
             rec['billingPoolId'] = None
@@ -684,7 +737,8 @@ def merge_index(home, threads, conversation_id=None):
 def price_record(rec, prices):
     seg = {'usage': rec['usage'], 'model': rec['model'], 'provider': rec['provider'],
            'request_known': rec['requestKnown'], 'cache_write_known': rec['cacheWriteKnown'],
-           'service_tier': rec.get('serviceTier')}
+           'service_tier': rec.get('serviceTier'), 'timestamp': rec.get('timestamp'),
+           'cache_retention': rec.get('cacheRetention')}
     parts, reason = prices.cost_parts(seg)
     if rec['conflict']:
         parts, reason = None, 'Conflicting request telemetry'
@@ -729,15 +783,21 @@ def summary(rows):
             'amount': m.money(known) if complete else None, 'knownUsd': m.money(known),
             'costComplete': complete, 'unpricedRequests': unpriced, 'pricedRequests': priced_count,
             'estimatedTierRequests': sum(r.get('estimatedServiceTier', False) for r in rows),
+            'defaultWriteTokens': sum(r['tokens']['cacheWrite'] or 0 for r in rows
+                                      if r.get('cacheRetention') is None and r['costComplete']),
+            'extendedWriteTokens': sum(r['tokens']['cacheWrite'] or 0 for r in rows
+                                       if r.get('cacheRetention') == '12h' and r['costComplete']),
             'observedUsd': m.money(known) if priced_count else None, 'amountStatus': amount_status,
             'unpricedTokens': sum(r['tokens']['totalTokens'] for r in rows if not r['costComplete']),
             'costParts': {k: m.money(v) for k, v in amounts.items()}}
 
 
-def groups(rows, field):
+def groups(rows, field, total=None):
     grouped = {}
     for r in rows:
         grouped.setdefault(r.get(field), []).append(r)
+    if len(grouped) == 1 and total is not None:
+        return [{'id': next(iter(grouped)), **total}]
     return [{'id': key, **summary(items)} for key, items in sorted(grouped.items(), key=lambda p: str(p[0]))]
 
 
@@ -774,35 +834,69 @@ def validate_request(request):
     return start, end, zone
 
 
-def snapshot(request=None, home=None, data_dir=None):
-    request = {} if request is None else request
-    start, end, zone = validate_request(request)
+def locations(home=None, data_dir=None):
     home = Path(home or os.environ.get('CODEX_HOME', Path.home() / '.codex')).expanduser().resolve()
     data_dir = Path(data_dir or os.environ.get('TOKENLENS_DATA', home / 'plugins/data/tokenlens-local/tokenlens-prototype')).expanduser().resolve()
     data_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
-    prices = m.Prices(request.get('pricesFile'), tier=request.get('tier', 'standard'))
-    if request.get('conversationId'):
+    return home, data_dir
+
+
+def read_ledger(request, home, data_dir, index_only=False):
+    if request.get('conversationId') or request.get('_identityThread'):
         from agent_usage import collect
-        scoped = collect(request['conversationId'], None, home, data_dir, force_rescan=request.get('forceRescan', False))
-        records, threads, issues, scan = scoped['records'], scoped['threads'], scoped['issues'], scoped['scan']
-    else:
-        with closing(sqlite3.connect(data_dir / 'account-ledger.sqlite3', timeout=2)) as db, db:
-            schema(db)
+        scoped = collect(request.get('conversationId') or request['_identityThread'], None, home, data_dir,
+                         force_rescan=request.get('forceRescan', False))
+        return tuple(scoped[key] for key in ('records', 'threads', 'issues', 'scan', 'index_stats'))
+    with closing(sqlite3.connect(data_dir / 'account-ledger.sqlite3', timeout=6)) as db:
+        schema(db)
+        eligible = []
+        with db:
             db.execute('BEGIN IMMEDIATE')
-            scan = refresh(home, db, request)
-            records, threads, issues = canonical(db)
-    if request.get('conversationId'):
-        index_stats = scoped['index_stats']
-    else:
-        index_stats, index_issues = merge_index(home, threads)
-        issues.extend(index_issues)
-    if prices.tier == 'observed':
+            scan = refresh(home, db, request, eligible)
+        if index_only:
+            return scan
+        # The relatively expensive canonical merge only needs a read snapshot.
+        with db:
+            db.execute('BEGIN')
+            records, threads, issues = canonical(db, eligible)
+    index_stats, index_issues = merge_index(home, threads)
+    return records, threads, issues + index_issues, scan, index_stats
+
+
+def period_summaries(periods, home=None, data_dir=None):
+    """Use one inventory, one tier pass and one set of rates for all quota windows."""
+    if not isinstance(periods, list) or not 1 <= len(periods) <= 3:
+        raise ValueError('Invalid period list')
+    home, data_dir = locations(home, data_dir)
+    queries = [dict(q, tier='observed', _summaryOnly=True) for q in periods]
+    for q in queries:
+        if any(k not in ('startAt', 'endAt', 'timezone', 'tier', '_summaryOnly', 'billingPoolId',
+                         'accountId', 'identityPolicy') for k in q):
+            raise ValueError('Unsupported period filter')
+        validate_request(q)
+    prepared = read_ledger(min(queries, key=lambda q: stamp(q.get('startAt')) or 0), home, data_dir)
+    service_tiers.apply(prepared[0], home, data_dir)
+    return [snapshot(q, home, data_dir, prepared) for q in queries]
+
+
+def snapshot(request=None, home=None, data_dir=None, prepared=None):
+    request = {} if request is None else request
+    start, end, zone = validate_request(request)
+    home, data_dir = locations(home, data_dir)
+    prices = m.Prices(request.get('pricesFile'), tier=request.get('tier', 'standard'))
+    compact = bool(request.get('_summaryOnly'))
+    records, threads, issues, scan, index_stats = prepared or read_ledger(request, home, data_dir)
+    if prices.tier == 'observed' and prepared is None:
         service_tiers.apply(records, home, data_dir)
-    records = [price_record(r, prices) for r in records]
     bounded = start is not None or end is not None
     uncertain_time = [r for r in records if r['ownership'] == 'owned' and (r['timestamp'] is None or not r['timeRangeKnown'])]
     in_time = lambda r: not bounded or (r['timeRangeKnown'] and r['timestamp'] is not None and (start is None or r['timestamp'] >= start) and (end is None or r['timestamp'] < end))
     timed = [r for r in records if in_time(r)]
+    # Tier anchors must span the whole timeline, but prices outside the
+    # requested interval need not be calculated or copied.
+    for r in records:
+        if (not bounded or in_time(r) or r['timestamp'] is None or not r['timeRangeKnown']) and 'costComplete' not in r:
+            price_record(r, prices)
     unresolved = [r for r in records if r['ownership'] != 'owned' and (in_time(r) or r['timestamp'] is None or not r['timeRangeKnown'])]
     owned = [r for r in timed if r['ownership'] == 'owned']
     unknown_accounts = [r for r in owned if r['accountId'] is None]
@@ -832,12 +926,12 @@ def snapshot(request=None, home=None, data_dir=None):
         selected = [r for r in selected if r['accountId'] is None]
     all_rows = summary(selected)
     by_thread = {}
-    for r in selected:
+    for r in ([] if compact else selected):
         by_thread.setdefault(r['threadId'], []).append(r)
     # Keep discovered empty/unresolved threads visible when no request filters
     # would imply a match; empty totals carry null amount, never a fabricated 0.
     rows = []
-    for sid, meta in threads.items():
+    for sid, meta in (() if compact else threads.items()):
         entries = by_thread.get(sid, [])
         if not entries:
             if request.get('unknownAccountOnly') and meta['accountId'] is not None:
@@ -862,7 +956,7 @@ def snapshot(request=None, home=None, data_dir=None):
                      'project': meta['project'], 'archived': meta['archived'], 'sourceFiles': meta['sourceFiles'], 'accountEvidence': meta.get('accountEvidence', 'account-telemetry' if meta['accountId'] else 'not-recorded'),
                      'createdAt': meta['createdAt'], 'lastActivity': max(stamps) if stamps else None,
                      'models': sorted({r['model'] for r in entries if r['model']}), 'issues': meta['issues'],
-                     'usageStatus': 'observed' if entries else meta.get('usageStatus', 'unavailable'), 'total': summary(entries)})
+                     'usageStatus': 'observed' if entries else 'inherited-only' if meta.get('historyOnly') else meta.get('usageStatus', 'unavailable'), 'total': summary(entries)})
     sort = request.get('sort', 'lastActivity')
     def sort_key(r):
         value = r['total']['knownUsd'] if sort == 'amount' else r['total']['totalTokens'] if sort == 'tokens' else r.get(sort)
@@ -871,12 +965,13 @@ def snapshot(request=None, home=None, data_dir=None):
         return (value is not None, value or ('' if sort == 'threadId' else 0), r['threadId'])
     rows.sort(key=sort_key, reverse=request.get('direction', 'desc') == 'desc')
     day_rows = []
-    for r in selected:
-        copy = dict(r)
-        copy['day'] = datetime.fromtimestamp(r['timestamp'] / 1000, zone).date().isoformat() if r['timestamp'] is not None and r['timeRangeKnown'] else None
-        day_rows.append(copy)
-    for r in selected:
+    day_groups = {}
+    for r in ([] if compact else selected):
+        day = datetime.fromtimestamp(r['timestamp'] / 1000, zone).date().isoformat() if r['timestamp'] is not None and r['timeRangeKnown'] else None
+        day_groups.setdefault(day, []).append(r)
         r['agentSource'] = 'subagent' if r['isSubagent'] else 'main'
+    day_rows = [{'id': key, **summary(items)} for key, items in sorted(day_groups.items(), key=lambda pair: str(pair[0]))]
+    scan = dict(scan)
     issues = sorted(set(issues + scan.pop('issues')))
     if unknown_accounts:
         issues.append('account-attribution-unknown')
@@ -903,6 +998,11 @@ def snapshot(request=None, home=None, data_dir=None):
                 'Legacy cumulative gaps are excluded from bounded queries because their request time is not known.',
                 'Prices are the selected API-equivalent table, not historical invoices or an official dollar balance.']}
     coverage['status'] = 'local-complete' if scan_complete and usage_complete and coverage['timeFilterExact'] and coverage['accountAttributionComplete'] and all_rows['costComplete'] else 'partial' if records else 'unavailable'
+    # Streaming exports need coverage and the matching records, not sidebar
+    # charts. Avoid several full traversals of large account histories.
+    exporting = compact and bool(request.get('exportFormat'))
+    def breakdown(field):
+        return [] if exporting else groups(selected, field, all_rows)
     out = {'schemaVersion': 1, 'source': 'local-request-ledger', 'observedAt': int(time.time() * 1000),
            'accountId': request.get('accountId'), 'accountStatus': 'recorded-plus-unattributed' if include_unknown_identity and request.get('accountId') else 'recorded-filter' if request.get('accountId') else 'mixed-or-unknown',
            'period': {'startAt': start, 'endAt': end, 'bounds': '[startAt,endAt)', 'timezone': str(zone)},
@@ -910,17 +1010,19 @@ def snapshot(request=None, home=None, data_dir=None):
            'total': all_rows, 'coverage': coverage,
            'scope': {'kind':'observed-local', 'identityPolicy':request.get('identityPolicy', 'strict'), 'completeAccountLedger':False,
                      'label':'本地已观测 API 等价费用', 'amountStatus':all_rows['amountStatus']},
-           'unattributed': {'account': summary(unknown_accounts), 'time': summary(uncertain_time),
+           'unattributed': {} if exporting else {'account': summary(unknown_accounts), 'time': summary(uncertain_time),
                             'ownership': summary(unresolved)},
-           'byModel': groups(selected, 'model'), 'byServiceTier': groups(selected, 'serviceTier') if prices.tier == 'observed' else [],
-           'byProject': groups(selected, 'project'),
-           'byDay': groups(day_rows, 'day'), 'byAgent': groups(selected, 'agentSource'),
-           'byAccount': groups(selected, 'accountId'), 'byBillingPool': groups(selected, 'billingPoolId'), 'byBillingMode': groups(selected, 'billingMode'),
-           'byConversation': groups(selected, 'conversationId'),
-           'threads': rows[request.get('offset', 0):request.get('offset', 0) + request.get('limit', 100)],
+           'byModel': [] if compact else breakdown('model'), 'byServiceTier': breakdown('serviceTier') if prices.tier == 'observed' else [],
+           'byProject': [] if compact else breakdown('project'),
+           'byDay': day_rows, 'byAgent': [] if compact else breakdown('agentSource'),
+           'byAccount': breakdown('accountId'), 'byBillingPool': breakdown('billingPoolId'), 'byBillingMode': breakdown('billingMode'),
+           'byConversation': [] if compact or request.get('_panel') else breakdown('conversationId'),
+           'threads': rows if request.get('_panel') else rows[request.get('offset', 0):request.get('offset', 0) + request.get('limit', 100)],
            'threadCount': len(rows), 'recordCount': len(selected),
-           'records': sorted(selected, key=lambda r: (r['timestamp'] is not None, r['timestamp'] or 0, r['id']), reverse=True)[request.get('recordOffset', 0):request.get('recordOffset', 0) + request.get('recordLimit', 100)],
+           'records': [] if compact or request.get('_panel') or request.get('recordLimit') == 0 else sorted(selected, key=lambda r: (r['timestamp'] is not None, r['timestamp'] or 0, r['id']), reverse=True)[request.get('recordOffset', 0):request.get('recordOffset', 0) + request.get('recordLimit', 100)],
            'nextRecordOffset': request.get('recordOffset', 0) + request.get('recordLimit', 100) if request.get('recordOffset', 0) + request.get('recordLimit', 100) < len(selected) else None}
+    if compact or request.get('_panel'):
+        out['nextRecordOffset'] = None
     if request.get('includeUnresolved'):
         out['unresolvedRecords'] = unresolved[:request.get('recordLimit', 100)]
     if request.get('exportFormat'):
@@ -931,14 +1033,18 @@ def snapshot(request=None, home=None, data_dir=None):
                 'timeUnattributedRecords': uncertain_time if request.get('includeUnresolved') else []}}
         else:
             stream = io.StringIO(newline='')
-            fields = ('id', 'threadId', 'conversationId', 'turnId', 'timestamp', 'accountId', 'billingPoolId', 'model', 'serviceTier', 'serviceTierSource', 'project', 'isSubagent', 'ownership', 'amount', 'costReason', 'input', 'cacheRead', 'cacheWrite', 'output', 'reasoning', 'totalTokens')
+            fields = ('id', 'threadId', 'conversationId', 'turnId', 'timestamp', 'accountId', 'billingPoolId', 'model', 'serviceTier', 'serviceTierSource', 'project', 'isSubagent', 'ownership', 'amount', 'costReason', 'input', 'cacheRead', 'cacheWrite', 'output', 'reasoning', 'totalTokens',
+                      'cacheRetention', 'estimatedServiceTier', 'inputUsd', 'cacheReadUsd', 'cacheWriteUsd', 'outputUsd')
             writer = csv.DictWriter(stream, fieldnames=fields)
             writer.writeheader()
             for r in selected:
                 flat = {k: r.get(k) for k in fields}
                 flat.update(r['tokens'])
+                parts = r.get('costParts') or {}
+                flat.update(inputUsd=parts.get('input'), cacheReadUsd=parts.get('cached_input'),
+                            cacheWriteUsd=parts.get('cache_write'), outputUsd=parts.get('output'))
                 # Neutralize spreadsheet formulas in user-controlled labels.
-                flat = {k: "'" + v if isinstance(v, str) and v.startswith(('=', '+', '-', '@', '\t', '\r')) else v for k, v in flat.items()}
+                flat = {k: "'" + v if isinstance(v, str) and (v.startswith(('\t', '\r', '\n')) or v.lstrip().startswith(('=', '+', '-', '@'))) else v for k, v in flat.items()}
                 writer.writerow(flat)
             out['export'] = {'format': 'csv', 'mediaType': 'text/csv', 'data': stream.getvalue(), 'coverage': coverage}
     return out

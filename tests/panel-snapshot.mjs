@@ -65,3 +65,21 @@ test('identity changes, corrupt files and unwritable caches fail safely', async 
     writeFileSync(auth,'{broken');assert.equal(store.token(),null);
   } finally {rmSync(root,{recursive:true,force:true});}
 });
+test('separates users in one workspace, survives token rotation and expires every cost alias',async t=>{
+  const root=mkdtempSync(join(tmpdir(),'gauge-snapshot-'));
+  t.after(()=>rmSync(root,{recursive:true,force:true}));
+  const login=(user,rotation)=>writeFileSync(join(root,'auth.json'),JSON.stringify({
+    auth_mode:'chatgpt',tokens:{account_id:'workspace',id_token:'x.'+Buffer.from(JSON.stringify({sub:user})).toString('base64url')+'.'+rotation}}));
+  const clock=Date.parse('2026-12-11T15:00:00Z');
+  const store=createPanelSnapshot({dataDir:join(root,'data'),codexHome:root,now:()=>clock});
+  const costs={updatedAt:clock,bucketTimeZone:'invalid-zone',today:{},last30Days:{},currentWindow:{},cycle:{},currentCycle:{},history:{last30Days:{}}};
+  login('alice',1);const token=store.token();
+  await store.save('quota',{status:'available',weekly:{period:{endAt:'2026-12-10T00:00:00Z'}},costs,costSummary:costs},token);
+  login('alice',2);assert.equal(store.token(),token);
+  const q=store.read().quota;
+  for(const c of [q.costs,q.costSummary]){
+    for(const key of ['today','last30Days','currentWindow','cycle','currentCycle'])assert.equal(c[key],null);
+    assert.equal(c.history.last30Days,null);
+  }
+  login('bob',1);assert.notEqual(store.token(),token);assert.equal(store.read(),null);
+});

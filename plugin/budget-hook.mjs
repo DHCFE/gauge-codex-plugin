@@ -74,6 +74,32 @@ function resolveThread(explicitId, metadata = {}) {
   return null;
 }
 
+// plugin/.codex-plugin/plugin.json
+var plugin_default = {
+  name: "tokenlens-prototype",
+  version: "0.6.1",
+  description: "Codex turn and Cloud token usage, API-equivalent cost, performance and opt-in budgets.",
+  mcpServers: "./.mcp.json",
+  interface: {
+    displayName: "Gauge",
+    shortDescription: "\u9010\u8F6E API \u8D39\u7528\u3001Codex Cloud \u7528\u91CF\u4E0E\u5BF9\u8BDD\u9884\u7B97",
+    longDescription: "\u6309\u8BF7\u6C42\u6298\u7B97\u672C\u673A\u548C\u4E91\u7AEF\u7528\u91CF\uFF0C\u67E5\u770B\u7F13\u5B58\u8BFB\u5199\u3001\u751F\u6210\u901F\u5EA6\u3001\u8D26\u53F7\u989D\u5EA6\u4E0E\u5386\u53F2\u8D8B\u52BF\u3002\u53EF\u5F00\u542F\u4E91\u7AEF\u8BB0\u5F55\u548C\u5BF9\u8BDD\u8F6F\u9884\u7B97\u3002\u5B98\u65B9\u7528\u91CF\u4E0E API \u7B49\u4EF7\u8D39\u7528\u5206\u5217\u3002",
+    developerName: "Gauge",
+    category: "Productivity",
+    capabilities: [
+      "Interactive",
+      "Read"
+    ],
+    defaultPrompt: [
+      "\u6253\u5F00 Gauge \u7528\u91CF\u9762\u677F"
+    ],
+    brandColor: "#171717",
+    composerIcon: "./assets/icon.svg",
+    logo: "./assets/icon.svg"
+  },
+  hooks: "./hooks/hooks.json"
+};
+
 // src/quota-provider.mjs
 import { access } from "node:fs/promises";
 import { constants } from "node:fs";
@@ -88,18 +114,18 @@ var CODEX_CANDIDATES = Object.freeze([
   "/usr/local/bin/codex",
   "/opt/homebrew/bin/codex"
 ]);
-async function readCodexAppServer({
+async function withCodexAppServer({
   executable,
   spawnProcess = spawn,
-  timeoutMs = 2e4,
-  clock = Date.now
-} = {}) {
+  timeoutMs = 2e4
+} = {}, read) {
   const child = spawnProcess(executable, [...CODEX_QUOTA_ARGS], {
     cwd: tmpdir(),
     stdio: ["pipe", "pipe", "ignore"],
     windowsHide: true
   });
   let id = 0, buffer = "", totalBytes = 0, ended = false;
+  child.stdout.setEncoding("utf8");
   const deadline = Date.now() + timeoutMs;
   const pending2 = /* @__PURE__ */ new Map();
   const fail = (code) => {
@@ -120,7 +146,7 @@ async function readCodexAppServer({
       child.kill("SIGKILL");
       return;
     }
-    buffer += chunk.toString();
+    buffer += chunk;
     for (; ; ) {
       const index = buffer.indexOf("\n");
       if (index < 0) break;
@@ -158,8 +184,30 @@ async function readCodexAppServer({
     });
   }
   try {
-    await call("initialize", { clientInfo: { name: "tokenlens-quota", version: "0.5.10" }, capabilities: { experimentalApi: true } });
+    await call("initialize", { clientInfo: { name: "gauge", version: plugin_default.version }, capabilities: { experimentalApi: true } });
     child.stdin.write(JSON.stringify({ method: "initialized" }) + "\n");
+    return await read(call);
+  } finally {
+    fail("provider_closed");
+    child.stdin.end();
+    if (child.exitCode === null && child.signalCode == null) {
+      child.kill("SIGTERM");
+      await new Promise((resolve) => {
+        const timer = setTimeout(() => {
+          child.kill("SIGKILL");
+          resolve();
+        }, 1e3);
+        child.once("close", () => {
+          clearTimeout(timer);
+          resolve();
+        });
+      });
+    }
+  }
+}
+function readCodexAppServer(options = {}) {
+  const { clock = Date.now } = options;
+  return withCodexAppServer(options, async (call) => {
     const auth = await call("account/read", { refreshToken: false });
     if (!auth?.account || auth.account.type !== "chatgpt") return {
       status: "unavailable",
@@ -180,23 +228,23 @@ async function readCodexAppServer({
       rateLimits: limits?.rateLimits ?? null,
       rateLimitsByLimitId: limits?.rateLimitsByLimitId ?? null
     };
-  } finally {
-    fail("provider_closed");
-    child.stdin.end();
-    if (child.exitCode === null) {
-      child.kill("SIGTERM");
-      await new Promise((resolve) => {
-        const timer = setTimeout(() => {
-          child.kill("SIGKILL");
-          resolve();
-        }, 1e3);
-        child.once("close", () => {
-          clearTimeout(timer);
-          resolve();
-        });
-      });
+  });
+}
+async function findCodexExecutable({
+  executable,
+  candidates = CODEX_CANDIDATES,
+  path = process.env.PATH ?? "",
+  canExecute = (candidate) => access(candidate, constants.X_OK)
+} = {}) {
+  if (executable) return executable;
+  for (const candidate of [...candidates, ...path.split(delimiter).filter(Boolean).map((dir) => join(dir, "codex"))]) {
+    try {
+      await canExecute(candidate);
+      return candidate;
+    } catch {
     }
   }
+  return null;
 }
 function createCodexQuotaProvider({
   executable,
@@ -213,17 +261,7 @@ function createCodexQuotaProvider({
     if (cached && clock() - cached.at >= 0 && clock() - cached.at < cacheMs) return cached.value;
     if (inFlight) return inFlight;
     inFlight = (async () => {
-      let selected = executable;
-      if (!selected) {
-        for (const candidate of [...candidates, ...path.split(delimiter).filter(Boolean).map((dir) => join(dir, "codex"))]) {
-          try {
-            await canExecute(candidate);
-            selected = candidate;
-            break;
-          } catch {
-          }
-        }
-      }
+      const selected = await findCodexExecutable({ executable, candidates, path, canExecute });
       if (!selected) return { status: "unsupported", source: "codex-app-server", reason: "codex_cli_not_installed" };
       try {
         const value = await rpc({ executable: selected, timeoutMs, clock });
@@ -734,7 +772,7 @@ var normalizeRequest = (args) => {
   }
   return value;
 };
-function createIntegration({ readAccount, readThread, readQuota, estimateCapacity, normalizeCycleUsage = accountUsageFromLedger, dataDir = pluginDataDir(), now = () => /* @__PURE__ */ new Date(), quotaIdentity = () => null }) {
+function createIntegration({ readAccount, readThread, readQuota, readPeriods, estimateCapacity, normalizeCycleUsage = accountUsageFromLedger, dataDir = pluginDataDir(), now = () => /* @__PURE__ */ new Date(), quotaIdentity = () => null }) {
   let quotaPromise, quotaExpires = 0, quotaIdentityKey;
   async function quotaSnapshot() {
     const identity2 = quotaIdentity();
@@ -761,7 +799,7 @@ function createIntegration({ readAccount, readThread, readQuota, estimateCapacit
       request.exportFormat = request.export;
       delete request.export;
     }
-    request.timezone ||= "Asia/Shanghai";
+    request.timezone ||= Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
     const raw = await readAccount(request);
     const total = raw.total || {};
     const cost = (row) => ({
@@ -801,13 +839,13 @@ function createIntegration({ readAccount, readThread, readQuota, estimateCapacit
     const selected = requestThread(args, extra);
     if (!selected) return null;
     const request = normalizeRequest(args);
-    const inventory = await account({ threadId: selected.id });
+    const inventory = await account({ threadId: selected.id, _identityThread: selected.id });
     const row = inventory.conversations?.find((row2) => (row2.threadId || row2.id) === selected.id);
     if (!row) throw new Error("\u6CA1\u6709\u627E\u5230\u6240\u9009\u5BF9\u8BDD\u7684\u672C\u5730\u8EAB\u4EFD\u8BB0\u5F55\u3002");
     if (row.issues?.some((issue) => /conflicting-session|lineage-cycle/.test(issue))) throw new Error("\u5BF9\u8BDD\u8EAB\u4EFD\u6216\u5F52\u5C5E\u5B58\u5728\u51B2\u7A81\uFF0C\u65E0\u6CD5\u7ED1\u5B9A\u9884\u7B97\u3002");
     let owner = row;
     if (row.parentThreadId && row.rootThreadId && row.rootThreadId !== row.threadId) {
-      const rootInventory = await account({ threadId: row.rootThreadId });
+      const rootInventory = await account({ threadId: row.rootThreadId, _identityThread: row.rootThreadId });
       const root = rootInventory.conversations.find((item) => item.threadId === row.rootThreadId);
       if (root && !root.issues?.some((issue) => /conflict|lineage/.test(issue))) owner = root;
     }
@@ -817,10 +855,10 @@ function createIntegration({ readAccount, readThread, readQuota, estimateCapacit
     return { threadId: selected.id, accountId };
   }
   async function resolveLineage({ accountId, threadId }) {
-    const inventory = await account({ threadId });
+    const inventory = await account({ threadId, _identityThread: threadId });
     const row = inventory.conversations?.find((row2) => (row2.threadId || row2.id) === threadId);
     if (!row?.issues?.some((issue) => /conflict|lineage/.test(issue)) && row?.parentThreadId && row.rootThreadId && row.relationship === "subagent") {
-      const root = (await account({ threadId: row.rootThreadId })).conversations.find((item) => item.threadId === row.rootThreadId);
+      const root = (await account({ threadId: row.rootThreadId, _identityThread: row.rootThreadId })).conversations.find((item) => item.threadId === row.rootThreadId);
       if (!root || (root.accountId || "local-unattributed") !== accountId || root.issues?.some((issue) => /conflict|lineage/.test(issue))) return null;
       return { rootThreadId: row.rootThreadId, relationship: "subagent", verified: true };
     }
@@ -874,6 +912,7 @@ function createIntegration({ readAccount, readThread, readQuota, estimateCapacit
       scanComplete: c.localScanComplete === true,
       unpricedRequests: t.unpricedRequests,
       estimatedTierRequests: t.estimatedTierRequests,
+      defaultWriteTokens: t.defaultWriteTokens,
       byServiceTier: ledger.byServiceTier,
       coverageComplete: false,
       accountIdentityStatus: ledger.accountStatus,
@@ -882,29 +921,41 @@ function createIntegration({ readAccount, readThread, readQuota, estimateCapacit
   }
   async function quota(args = {}) {
     const at = now();
-    const day = at.toLocaleDateString("sv-SE", { timeZone: "Asia/Shanghai" });
-    const todayStart = Date.parse(day + "T00:00:00+08:00");
-    const endAt = at.toISOString(), todayRequest = { startAt: new Date(todayStart).toISOString(), endAt }, historyRequest = { startAt: new Date(todayStart - 29 * 864e5).toISOString(), endAt };
-    const recent = Promise.allSettled([account(todayRequest), account(historyRequest)]);
+    const todayStart = new Date(at);
+    todayStart.setHours(0, 0, 0, 0);
+    const monthStart = new Date(todayStart);
+    monthStart.setDate(monthStart.getDate() - 29);
+    const endAt = at.toISOString(), todayRequest = { startAt: todayStart.toISOString(), endAt }, historyRequest = { startAt: monthStart.toISOString(), endAt };
     const snapshot = await quotaSnapshot();
     const official = selectWeeklyWindow(snapshot, args.limitId || args.poolId).weekly;
     const accountId = snapshot.account?.accountId || snapshot.accountId || null;
     const poolId = args.limitId || args.poolId || official?.poolId;
     const cycleQuery = ledgerRequestForQuota(snapshot, { poolId });
-    let cycleUsage = null;
-    if (cycleQuery.request) cycleUsage = await account(cycleQuery.request);
+    const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+    const requests = [todayRequest, historyRequest, ...cycleQuery.request ? [cycleQuery.request] : []].map((r) => ({ ...r, timezone }));
+    let ledgers;
+    if (readPeriods && todayStart < at) {
+      try {
+        ledgers = await readPeriods(requests);
+      } catch {
+      }
+    }
+    if (!Array.isArray(ledgers) || ledgers.length !== requests.length) {
+      const reads = await Promise.allSettled(requests.map((r) => account({ ...r, _summaryOnly: true })));
+      ledgers = reads.map((r) => r.status === "fulfilled" ? r.value : null);
+    }
+    const cycleUsage = ledgers[2] ?? null;
     const estimateInput = cycleUsage && normalizeCycleUsage(cycleUsage, { request: cycleQuery.request });
     const requestedAccount = normalizeRequest(args).accountId;
     const scopedQuota = requestedAccount && requestedAccount !== accountId ? { ...snapshot, qualityReasons: [...snapshot.qualityReasons || [], { code: "account_identity_mismatch", severity: "blocker" }] } : snapshot;
     const rawEstimate = estimateCapacity({ accountUsage: estimateInput, quota: scopedQuota, poolId });
     const currentWindow = observedSummary(cycleUsage, official?.period || null);
-    const observations = await recent;
-    const today = observedSummary(observations[0].status === "fulfilled" ? observations[0].value : null, todayRequest), last30Days = observedSummary(observations[1].status === "fulfilled" ? observations[1].value : null, historyRequest);
+    const today = observedSummary(ledgers[0], todayRequest), last30Days = observedSummary(ledgers[1], historyRequest);
     const costSummary = {
       source: "codex-local-ledger",
       sourceLabel: "Gauge \xB7 Codex \u672C\u5730\u8BB0\u5F55",
       scope: "discoverable-local-telemetry",
-      bucketTimeZone: "Asia/Shanghai",
+      bucketTimeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
       updatedAt: endAt,
       today,
       last30Days,
@@ -1039,17 +1090,25 @@ import { fileURLToPath } from "node:url";
 var script = new URL("./scripts/usage_dispatch.py", import.meta.url);
 var engine = new URL(`./runtime/${process.platform}-${process.arch}/usage-engine/tokenlens-usage`, import.meta.url);
 var pending = /* @__PURE__ */ new Map();
-var telemetryQueue = Promise.resolve();
+var queues = /* @__PURE__ */ new Map();
+function startTelemetry(body) {
+  const bundled = existsSync(engine) && !process.env.TOKENLENS_PYTHON;
+  const child = spawn2(bundled ? fileURLToPath(engine) : process.env.TOKENLENS_PYTHON || "python3", bundled ? [] : [fileURLToPath(script)], {
+    stdio: ["pipe", "pipe", "ignore"],
+    env: { ...process.env, TOKENLENS_ROOT: fileURLToPath(new URL(".", import.meta.url)) }
+  });
+  child.stdin.on("error", () => {
+  });
+  child.stdout.setEncoding("utf8");
+  child.stdin.end(JSON.stringify(body));
+  return child;
+}
 async function readTelemetry(operation, request = {}) {
   const body = operation === "thread" ? { operation, thread_id: request.thread_id } : { operation, request };
   const key = JSON.stringify(body);
   if (pending.has(key)) return pending.get(key);
   const execute = () => new Promise((resolve, reject) => {
-    const bundled = existsSync(engine) && !process.env.TOKENLENS_PYTHON;
-    const child = spawn2(bundled ? fileURLToPath(engine) : process.env.TOKENLENS_PYTHON || "python3", bundled ? [] : [fileURLToPath(script)], {
-      stdio: ["pipe", "pipe", "ignore"],
-      env: { ...process.env, TOKENLENS_ROOT: fileURLToPath(new URL(".", import.meta.url)) }
-    });
+    const child = startTelemetry(body);
     let output = "", settled = false;
     const fail = (message) => {
       if (!settled) {
@@ -1067,8 +1126,6 @@ async function readTelemetry(operation, request = {}) {
       clearTimeout(timer);
       fail("\u672C\u5730\u8BA1\u6570\u5F15\u64CE\u672A\u80FD\u542F\u52A8\uFF0C\u8BF7\u68C0\u67E5\u5B8C\u6574\u8FD0\u884C\u5305\u3002");
     });
-    child.stdin.on("error", () => {
-    });
     child.on("close", (code) => {
       clearTimeout(timer);
       if (settled) return;
@@ -1081,11 +1138,13 @@ async function readTelemetry(operation, request = {}) {
         fail(error instanceof SyntaxError ? "\u672C\u5730\u8BA1\u6570\u5F15\u64CE\u6CA1\u6709\u8FD4\u56DE\u6709\u6548 JSON\u3002" : error.message);
       }
     });
-    child.stdin.end(JSON.stringify(body));
   });
-  const running = telemetryQueue.then(execute, execute).finally(() => pending.delete(key));
-  telemetryQueue = running.catch(() => {
-  });
+  const ledger = operation === "cloud" ? "cloud" : operation === "thread" || request.conversationId || request._identityThread ? "thread" : "account";
+  const queue = queues.get(ledger) || Promise.resolve();
+  const running = queue.then(execute, execute).finally(() => pending.delete(key));
+  queues.set(ledger, running.then(() => {
+  }, () => {
+  }));
   pending.set(key, running);
   return running;
 }

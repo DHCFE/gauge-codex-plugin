@@ -12,8 +12,9 @@ import stat
 import time
 from contextlib import closing
 import cost_meter as m
+import rollouts
 
-HEADER_REVISION = 2
+HEADER_REVISION = 3
 MAX_FILES = 20000
 MAX_DESCENDANTS = 512
 SCAN_SECONDS = 3.0
@@ -31,10 +32,7 @@ def lineage(p):
 
 
 def header(path):
-    fd = os.open(path, os.O_RDONLY | getattr(os, 'O_NONBLOCK', 0) | getattr(os, 'O_NOFOLLOW', 0))
-    with os.fdopen(fd, 'rb') as f:
-        if not stat.S_ISREG(os.fstat(f.fileno()).st_mode):
-            raise ValueError('Not a regular transcript')
+    with rollouts.open_rollout(path) as (f, _):
         line = f.readline(m.MAX_LINE + 1)
     if len(line) > m.MAX_LINE or not line.endswith(b'\n'):
         raise ValueError('Incomplete session metadata')
@@ -48,7 +46,7 @@ def header(path):
     if boundary is not None and (type(boundary) is not int or boundary < 0):
         raise ValueError('Invalid history boundary')
     base = p.get('history_base') or {}
-    return {'revision': HEADER_REVISION, 'id': p['id'], 'parent': lineage(p), 'boundary': boundary,
+    return {'revision': HEADER_REVISION, 'id': p['id'], 'parent': lineage(p) or lineage(dict(p, source=p.get('thread_source'))), 'boundary': boundary,
             'fork': m.label(p.get('forked_from_id')), 'provider': m.label(p.get('model_provider')),
             'execution_session': m.label(p.get('session_id')),
             'root_turn': m.label(p.get('root_turn_id')),
@@ -60,7 +58,7 @@ def inventory(home, db):
     files, complete = {}, True
     deadline = time.monotonic() + SCAN_SECONDS
     for base in (home/'sessions', home/'archived_sessions'):
-        for path in base.rglob('*.jsonl'):
+        for path in rollouts.paths(base):
             if len(files) >= MAX_FILES or time.monotonic() > deadline:
                 complete = False
                 break
@@ -102,6 +100,47 @@ def invalidate(item):
         for part in (item.get('cost_breakdown') or {}).values():
             part['usd'] = None
 
+
+
+def seed_from_account(data, db, candidates, cached, revision):
+    """Reuse only verified, complete account scans of the selected subtree.
+
+    For an appended JSONL, scan_file will still validate the cached anchor.
+    """
+    source_path = data / 'account-ledger.sqlite3'
+    wanted = {p: meta['id'] for p, meta in candidates if p not in cached
+              or cached[p][1].get('revision') != revision or cached[p][1].get('limited')}
+    if not wanted or not source_path.is_file() or source_path.is_symlink():
+        return
+    staged = {}
+    db.execute('SAVEPOINT seed_ledger')
+    try:
+        with closing(sqlite3.connect(source_path.resolve().as_uri() + '?mode=ro', uri=True, timeout=.05)) as source:
+            source.execute('BEGIN')
+            for p, sig, raw, age in source.execute(
+                    'SELECT * FROM account_files WHERE path IN (SELECT value FROM json_each(?))',
+                    (json.dumps(list(wanted)),)):
+                state = json.loads(raw)
+                if (state.get('revision') != revision or (state.get('meta') or {}).get('id') != wanted[p]
+                        or state.get('pending') or state.get('limited') or not state.get('cursor')):
+                    continue
+                signature = json.loads(sig)
+                path = Path(p)
+                st = path.stat()
+                if signature != [st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns]:
+                    if (rollouts.compressed(path) or st.st_size <= signature[2]
+                            or signature[:2] != [st.st_dev, st.st_ino]):
+                        continue
+                db.execute('DELETE FROM account_records WHERE path=?', (p,))
+                db.executemany('INSERT INTO account_records VALUES (?,?,?)',
+                               source.execute('SELECT * FROM account_records WHERE path=?', (p,)))
+                db.execute('INSERT OR REPLACE INTO account_files VALUES (?,?,?,?)', (p, sig, raw, age))
+                staged[p] = (signature, state, age)
+        cached.update(staged)
+    except (OSError, ValueError, sqlite3.Error, TypeError, IndexError):
+        db.execute('ROLLBACK TO seed_ledger')
+    finally:
+        db.execute('RELEASE seed_ledger')
 
 
 def collect(sid, path, home, data, force_rescan=False):
@@ -170,7 +209,11 @@ def collect(sid, path, home, data, force_rescan=False):
         chosen = {sid} | descendants
         candidates = [(p, meta) for p, meta in files.items() if meta['id'] in chosen]
         cached = {p: (json.loads(sig), json.loads(raw), refreshed)
-                  for p, sig, raw, refreshed in db.execute('SELECT * FROM account_files')}
+                  for p, sig, raw, refreshed in db.execute(
+                      'SELECT * FROM account_files WHERE path IN (SELECT value FROM json_each(?))',
+                      (json.dumps([p for p, _ in candidates]),))}
+        if not force_rescan:
+            seed_from_account(data, db, candidates, cached, ledger.REVISION)
         candidates.sort(key=lambda item: (cached.get(item[0], (None, None, 0))[2], item[0]))
         valid_paths, states, used = [], {}, 0
         deadline = time.monotonic() + SCAN_SECONDS
@@ -188,7 +231,16 @@ def collect(sid, path, home, data, force_rescan=False):
                         continue  # Never display stale rows after replacement.
                     state = old[1]
                 else:
-                    state, amount = ledger.scan_file(Path(p), db, min(ledger.MAX_FILE_BYTES, ledger.MAX_SCAN_BYTES-used), deadline, force=force_rescan)
+                    db.execute('SAVEPOINT thread_scan')
+                    try:
+                        budget = ledger.MAX_SCAN_BYTES if rollouts.compressed(Path(p)) else ledger.MAX_FILE_BYTES
+                        state, amount = ledger.scan_file(Path(p), db, min(budget, ledger.MAX_SCAN_BYTES-used),
+                                                         deadline, force=force_rescan)
+                    except Exception:
+                        db.execute('ROLLBACK TO thread_scan')
+                        raise
+                    finally:
+                        db.execute('RELEASE thread_scan')
                     used += amount
                 valid_paths.append(p)
                 states[p] = state
@@ -231,7 +283,8 @@ def collect(sid, path, home, data, force_rescan=False):
                   if state.get('meta') and state['meta']['id'] in descendants
                   and any(status == 'running' for status in state['turnStatuses'].values())}
         observed_children = {r['threadId'] for r in own if r['threadId'] in descendants}
-        pending_children = descendants - observed_children
+        inherited_only = {tid for tid in descendants if threads.get(tid, {}).get('historyOnly')}
+        pending_children = descendants - observed_children - inherited_only
         if pending_children:
             issues.append('descendant-usage-pending')
         for turn in {r['turnId'] for r in own if r['threadId'] == sid and r['turnId']}:
@@ -246,10 +299,12 @@ def collect(sid, path, home, data, force_rescan=False):
                 'descendants': descendants, 'active': active, 'pending_children': pending_children,
                 'issues': issues, 'complete': not any(code != 'embedded-history' for code in issues),
                 'index_stats': index_stats,
+                'timings': root_states[0][1].get('timings', {}) if root_states else {},
+                'timingPartial': bool(root_states and (root_states[0][1]['limited'] or root_states[0][1].get('timingPartial'))),
                 'scan_pending': scan_pending, 'bytes_read': used,
                 'scan': {'scanCaughtUp': not scan_pending, 'filesCatchupPending': limited_files,
                          'filesWithPendingTail': pending_files, 'bytesRemaining': sum(
-                             max(0, Path(p).stat().st_size-s['cursor']['offset']) for p, s in states.items()),
+                             rollouts.remaining(s, Path(p).stat().st_size) for p, s in states.items()),
                          'discoveryComplete': discovered, 'filesDiscovered': len(candidates),
                          'filesScanned': len(valid_paths), 'filesUnchanged': 0,
                          'filesDeferred': len(candidates)-len(valid_paths), 'bytesRead': used, 'issues': []}}
@@ -258,4 +313,6 @@ def collect(sid, path, home, data, force_rescan=False):
 def request_entry(rec):
     return {'segment': {'usage': rec['usage'], 'model': rec['model'], 'provider': rec['provider'],
                         'request_known': rec['requestKnown'], 'cache_write_known': rec['cacheWriteKnown'],
-                        'service_tier': rec.get('serviceTier')}}
+                        'service_tier': rec.get('serviceTier'), 'timestamp': rec.get('timestamp'),
+                        'cache_retention': rec.get('cacheRetention'),
+                        'tier_estimated': rec.get('serviceTierSource') in ('nearby-turn-estimate', 'standard-estimate')}}

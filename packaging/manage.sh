@@ -13,6 +13,9 @@ finish() {
   if [ "$status" -ne 0 ] && [ -n "$BACKUP" ] && [ -d "$BACKUP" ]; then
     /bin/rm -rf -- "$TARGET"
     /bin/mv -- "$BACKUP" "$TARGET"
+    if [ "$SOURCE_SWITCHED" -eq 0 ] && [ "$WAS_INSTALLED" -eq 1 ] && [ -z "$PREVIOUS_LOCAL_SOURCE" ]; then
+      "$CODEX_BIN" plugin add tokenlens-prototype@tokenlens-local >/dev/null 2>&1 || echo '自动恢复客户端注册失败，请重新安装 Gauge。' >&2
+    fi
     echo '安装失败，已恢复原发行文件。可重跑安装器完成客户端注册。' >&2
   elif [ "$status" -ne 0 ] && [ "$REPLACED" -eq 1 ]; then
     echo '客户端注册未完成。发行文件已保留，可重跑安装器重试。' >&2
@@ -68,12 +71,60 @@ if ! /bin/mkdir "$BASE/.install-lock" 2>/dev/null; then
   echo '另一个 Gauge 安装器正在运行。若上次被强制关闭，请移除 Gauge/.install-lock 空文件夹后重试。' >&2; exit 1
 fi
 LOCKED=1
-if [ "$MODE" = uninstall ]; then
-  "$CODEX_BIN" plugin remove tokenlens-prototype@tokenlens-local
-  MARKETPLACES=$("$CODEX_BIN" plugin marketplace list --json)
-  if /usr/bin/grep -Eq '"name"[[:space:]]*:[[:space:]]*"tokenlens-local"' <<< "$MARKETPLACES"; then
-    "$CODEX_BIN" plugin marketplace remove tokenlens-local
+# A stale, unrelated local marketplace makes the global marketplace list
+# fail on current Codex builds. Only inspect Gauge, including available entries.
+read_gauge_source() {
+  local PLUGINS GROUP N ENTRY PREFIX NAME MARKET TYPE SOURCE_PATH
+  GAUGE_ROOT=""
+  PLUGINS=$("$CODEX_BIN" plugin list --marketplace tokenlens-local --json)
+  for GROUP in installed available; do
+    N=$(/usr/bin/plutil -extract "$GROUP" raw -o - - <<< "$PLUGINS")
+    [[ "$N" =~ ^[0-9]+$ ]] || { echo '无法核对 Gauge 插件清单。' >&2; exit 1; }
+    ENTRY=0
+    while [ "$ENTRY" -lt "$N" ]; do
+      PREFIX="$GROUP.$ENTRY"
+      NAME=$(/usr/bin/plutil -extract "$PREFIX.name" raw -o - - <<< "$PLUGINS")
+      MARKET=$(/usr/bin/plutil -extract "$PREFIX.marketplaceName" raw -o - - <<< "$PLUGINS")
+      if [ "$NAME" != tokenlens-prototype ] || [ "$MARKET" != tokenlens-local ]; then
+        echo '同名插件来源含其他插件，安装器不会修改这个来源。' >&2; exit 1
+      fi
+      TYPE=$(/usr/bin/plutil -extract "$PREFIX.marketplaceSource.sourceType" raw -o - - <<< "$PLUGINS")
+      SOURCE_PATH=$(/usr/bin/plutil -extract "$PREFIX.marketplaceSource.source" raw -o - - <<< "$PLUGINS")
+      if [ "$TYPE" != local ] || [[ "$SOURCE_PATH" != /* ]] || [ ! -d "$SOURCE_PATH" ]; then
+        echo '当前来源不属于本地安装包。请按原来源更新或卸载 Gauge。' >&2; exit 1
+      fi
+      SOURCE_PATH=$(CDPATH= cd -- "$SOURCE_PATH" && pwd -P)
+      if [ -n "$GAUGE_ROOT" ] && [ "$GAUGE_ROOT" != "$SOURCE_PATH" ]; then
+        echo 'Gauge 的来源记录不一致，操作已取消。' >&2; exit 1
+      fi
+      GAUGE_ROOT="$SOURCE_PATH"
+      if [ "$GROUP" = installed ]; then WAS_INSTALLED=1; fi
+      ENTRY=$((ENTRY + 1))
+    done
+  done
+}
+verify_gauge_catalog() {
+  local CATALOG CATALOG_NAME COUNT PLUGIN_NAME
+  CATALOG="$1/.agents/plugins/marketplace.json"
+  if [ ! -f "$CATALOG" ]; then CATALOG="$1/.claude-plugin/marketplace.json"; fi
+  CATALOG_NAME=$(/usr/bin/plutil -extract name raw -o - "$CATALOG" 2>/dev/null || true)
+  COUNT=$(/usr/bin/plutil -extract plugins raw -o - "$CATALOG" 2>/dev/null || true)
+  PLUGIN_NAME=$(/usr/bin/plutil -extract plugins.0.name raw -o - "$CATALOG" 2>/dev/null || true)
+  if [ "$CATALOG_NAME" != tokenlens-local ] || [ "$COUNT" != 1 ] || [ "$PLUGIN_NAME" != tokenlens-prototype ]; then
+    echo '无法确认此目录只包含 Gauge，保留原始内容。' >&2; exit 1
   fi
+}
+if [ -L "$TARGET" ]; then echo 'Gauge 安装目录是符号链接，不能安全替换。' >&2; exit 1; fi
+TARGET_ROOT="$TARGET"
+if [ -d "$TARGET" ]; then
+  TARGET_ROOT=$(CDPATH= cd -- "$TARGET" && pwd -P)
+  verify_gauge_catalog "$TARGET_ROOT"
+fi
+read_gauge_source
+if [ -n "$GAUGE_ROOT" ]; then verify_gauge_catalog "$GAUGE_ROOT"; fi
+if [ "$MODE" = uninstall ]; then
+  if [ "$WAS_INSTALLED" -eq 1 ]; then "$CODEX_BIN" plugin remove tokenlens-prototype@tokenlens-local; fi
+  if [ -n "$GAUGE_ROOT" ]; then "$CODEX_BIN" plugin marketplace remove tokenlens-local; fi
   /bin/rm -rf -- "$TARGET"
   echo 'Gauge 已卸载。Codex 聊天记录和统计缓存保留。请重新打开客户端。'
   exit 0
@@ -90,54 +141,9 @@ while IFS=$'\t' read -r LINK DESTINATION; do
   fi
 done < "$SOURCE/PAYLOAD-LINKS.tsv"
 
-# A developer or earlier installer may have registered the same marketplace
-# name from another local folder. Inspect before replacing any files and only
-# migrate this single-plugin marketplace; never remove unrelated entries.
-MARKETPLACES=$("$CODEX_BIN" plugin marketplace list --json)
-INDEX=0
-while NAME=$(/usr/bin/plutil -extract "marketplaces.$INDEX.name" raw -o - - <<< "$MARKETPLACES" 2>/dev/null); do
-  if [ "$NAME" = tokenlens-local ]; then
-    ROOT=$(/usr/bin/plutil -extract "marketplaces.$INDEX.root" raw -o - - <<< "$MARKETPLACES")
-    TARGET_ROOT="$TARGET"
-    if [ -d "$TARGET" ]; then TARGET_ROOT=$(CDPATH= cd -- "$TARGET" && pwd -P); fi
-    if [ "$ROOT" != "$TARGET_ROOT" ]; then
-      TYPE=$(/usr/bin/plutil -extract "marketplaces.$INDEX.marketplaceSource.sourceType" raw -o - - <<< "$MARKETPLACES" 2>/dev/null || true)
-      if [ "$TYPE" != local ] || [ ! -d "$ROOT" ]; then
-        echo 'Gauge 已从另一种来源注册。请先在客户端确认原来源，再使用下载包安装。' >&2; exit 1
-      fi
-      CATALOG="$ROOT/.agents/plugins/marketplace.json"
-      if [ ! -f "$CATALOG" ]; then CATALOG="$ROOT/.claude-plugin/marketplace.json"; fi
-      CATALOG_NAME=$(/usr/bin/plutil -extract name raw -o - "$CATALOG" 2>/dev/null || true)
-      if [ "$CATALOG_NAME" != tokenlens-local ]; then
-        echo '无法确认原 Gauge 插件目录，安装器不会替换它。' >&2; exit 1
-      fi
-      ENTRY=0
-      while PLUGIN_NAME=$(/usr/bin/plutil -extract "plugins.$ENTRY.name" raw -o - "$CATALOG" 2>/dev/null); do
-        if [ "$PLUGIN_NAME" != tokenlens-prototype ]; then
-          echo '同名插件来源还包含其他插件，安装器不会替换它。请先在客户端确认来源。' >&2; exit 1
-        fi
-        ENTRY=$((ENTRY + 1))
-      done
-      if [ "$ENTRY" -ne 1 ]; then
-        echo '原 Gauge 插件目录不完整，安装器不会替换它。' >&2; exit 1
-      fi
-      PLUGINS=$("$CODEX_BIN" plugin list --marketplace tokenlens-local --json)
-      for GROUP in installed available; do
-        ENTRY=0
-        while PLUGIN_NAME=$(/usr/bin/plutil -extract "$GROUP.$ENTRY.name" raw -o - - <<< "$PLUGINS" 2>/dev/null); do
-          if [ "$PLUGIN_NAME" != tokenlens-prototype ]; then
-            echo '同名插件来源还包含其他插件，安装器不会替换它。请先在客户端确认来源。' >&2; exit 1
-          fi
-          if [ "$GROUP" = installed ]; then WAS_INSTALLED=1; fi
-          ENTRY=$((ENTRY + 1))
-        done
-      done
-      PREVIOUS_LOCAL_SOURCE="$ROOT"
-    fi
-    break
-  fi
-  INDEX=$((INDEX + 1))
-done
+if [ -n "$GAUGE_ROOT" ] && [ "$GAUGE_ROOT" != "$TARGET_ROOT" ]; then
+  PREVIOUS_LOCAL_SOURCE="$GAUGE_ROOT"
+fi
 STAGE=$(/usr/bin/mktemp -d "$BASE/.stage.XXXXXX")
 /bin/cp -R "$SOURCE/plugin" "$STAGE/plugin"
 /bin/mkdir -p "$STAGE/.agents/plugins"
@@ -155,6 +161,15 @@ if [ -n "$PREVIOUS_LOCAL_SOURCE" ]; then
 fi
 "$CODEX_BIN" plugin marketplace add "$TARGET"
 "$CODEX_BIN" plugin add tokenlens-prototype@tokenlens-local
+# Keep rollback available until Codex confirms both version and enabled state.
+EXPECTED_VERSION=$(/usr/bin/plutil -extract version raw -o - "$TARGET/plugin/.codex-plugin/plugin.json")
+AFTER=$("$CODEX_BIN" plugin list --marketplace tokenlens-local --json)
+if [ "$(/usr/bin/plutil -extract installed raw -o - - <<< "$AFTER")" != 1 ] ||
+   [ "$(/usr/bin/plutil -extract installed.0.name raw -o - - <<< "$AFTER")" != tokenlens-prototype ] ||
+   [ "$(/usr/bin/plutil -extract installed.0.version raw -o - - <<< "$AFTER")" != "$EXPECTED_VERSION" ] ||
+   [ "$(/usr/bin/plutil -extract installed.0.enabled raw -o - - <<< "$AFTER")" != true ]; then
+  echo '客户端未确认已启用预期的 Gauge 版本。' >&2; exit 1
+fi
 if [ -n "$BACKUP" ]; then /bin/rm -rf -- "$BACKUP"; BACKUP=""; fi
 echo 'Gauge 已安装/更新。请完全退出并重新打开客户端，然后在插件面板打开 Gauge。'
 echo '若客户端弹出信任或权限确认，请按客户端提示完成。统计无需额外账号或 API Key。'

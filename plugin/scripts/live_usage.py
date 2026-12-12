@@ -8,7 +8,10 @@ import time
 from contextlib import closing
 import cost_meter as meter
 import agent_usage as agents
+import account_usage
+import performance
 import service_tiers
+import rollouts
 
 ROOT = Path(os.environ.get('TOKENLENS_ROOT', Path(__file__).resolve().parents[1]))
 
@@ -17,12 +20,21 @@ def view(item, key, title, status=None):
     u = item.get('usage')
     parts = item.get('cost_breakdown') or {}
     known = lambda k: float(parts.get(k, {}).get('known_usd', 0))
-    return {'id': key, 'title': title, 'input': u['input_tokens']-u['cached_input_tokens']-u['cache_write_input_tokens'] if u else 0,
+    split = item.get('cache_write_complete', True)
+    return {'id': key, 'title': title, 'input': u['input_tokens']-u['cached_input_tokens']-u['cache_write_input_tokens'] if u and split else None,
             'cached': u['cached_input_tokens']+u['cache_write_input_tokens'] if u else 0,
-            'cacheRead': u['cached_input_tokens'] if u else 0, 'cacheWrite': u['cache_write_input_tokens'] if u else 0,
+            'cacheRead': u['cached_input_tokens'] if u else None, 'cacheWrite': u['cache_write_input_tokens'] if u and split else None,
             'output': u['output_tokens'] if u else 0, 'reasoning': u['reasoning_output_tokens'] if u else 0,
             'totalTokens': u['total_tokens'] if u else 0, 'pending': u is None,
             'usd': [known('input'), known('cached_input')+known('cache_write'), known('output')],
+            'costParts': {name: known(name) for name in ('input', 'cached_input', 'cache_write', 'output')},
+            'requestCount': item.get('request_count',0),
+            'estimatedTierRequests': item.get('estimated_tier_requests',0),
+            'longContextRequests': item.get('long_context_requests',0),
+            'extendedWriteTokens': item.get('extended_write_tokens',0),
+            'defaultWriteTokens': item.get('default_write_tokens',0),
+            'rateCards': item.get('rate_cards',[]),
+            'knownUsd': float(item['known_usd']) if item.get('priced_tokens') else None,
             'amount': float(item['usd']) if item.get('usd') is not None else None,
             'costComplete': item.get('cost_complete',False), 'pricedTokens': item.get('priced_tokens',0),
             'serviceTiers': item.get('service_tiers',[]),
@@ -31,13 +43,19 @@ def view(item, key, title, status=None):
             'warnings': item.get('warnings',[])}
 
 def query_thread(home, sid):
-    for path in sorted(home.glob('state_*.sqlite'),key=lambda p:int(p.stem.split('_')[-1]),reverse=True):
+    for path in sorted(home.glob('state_*.sqlite'),key=lambda p:int(p.stem.split('_')[-1]) if p.stem.split('_')[-1].isdigit() else -1,reverse=True):
         try:
             with closing(sqlite3.connect(path.as_uri()+'?mode=ro',uri=True,timeout=0.5)) as db:
                 row=db.execute('SELECT rollout_path, COALESCE(name, substr(title,1,100)) FROM threads WHERE id=?',(sid,)).fetchone()
-            if row:return Path(row[0]),row[1] or sid[:12]
+            if row and row[0]:
+                if not any(Path(row[0]).resolve().is_relative_to((home / folder).resolve())
+                           for folder in ('sessions', 'archived_sessions')):
+                    raise ValueError('记录路径不在 Codex 本地会话目录。')
+                path = rollouts.existing(Path(row[0]))
+                if path.is_file():return path,row[1] or sid[:12]
         except sqlite3.Error:continue
-    paths=list((home/'sessions').glob(f'*/*/*/rollout-*-{sid}.jsonl'))+list((home/'archived_sessions').glob(f'rollout-*-{sid}.jsonl'))
+    paths=[p for base in (home/'sessions', home/'archived_sessions') for p in rollouts.paths(base, f'rollout-*-{sid}')]
+    paths=list({str(p.with_suffix('') if rollouts.compressed(p) else p):p for p in sorted(paths,reverse=True)}.values())
     if not paths:return None,sid[:12]
     if len(paths)>1:raise ValueError('所选对话有多个本地记录，无法确定唯一来源。')
     return paths[0],sid[:12]
@@ -65,8 +83,14 @@ def snapshot(sid=None,home=None,data_dir=None,tier='standard'):
     prices=meter.Prices(ROOT/'data/prices.json',tier=tier)
     observed=agents.collect(sid,path,home,data_dir)
     order=observed['turns']
-    if not order:return waiting(sid,title)
+    if not order:
+        result=waiting(sid,title)
+        if observed['threads'].get(sid,{}).get('historyOnly'):
+            result['usageStatus']='inherited-only'
+        result['scanPending']=observed['scan_pending']
+        return result
     tid=observed['current'] or order[-1]
+    timings=performance.read(home,sid,observed,int(time.time()*1000))
     records=[r for r in observed['records'] if r['ownership']=='owned']
     if tier == 'observed':
         service_tiers.apply(records, home, data_dir)
@@ -76,12 +100,15 @@ def snapshot(sid=None,home=None,data_dir=None,tier='standard'):
         item=agents.summarize([agents.request_entry(r) for r in rows],prices)
         if not complete:agents.invalidate(item)
         return item
+    grouped={key:[] for key in order}
+    for r in records:
+        key=r['turnId'] if r['threadId']==sid else r['rootTurnId']
+        if key in grouped:grouped[key].append(r)
     turns=[]
     for index,key in enumerate(order,1):
-        rows=[r for r in records if (r['threadId']==sid and r['turnId']==key)
-              or (r['threadId']!=sid and r['rootTurnId']==key)]
-        item=summarize(rows,observed['complete'] and not unattributed)
-        turns.append(view(item,key,'第 '+str(index)+' 轮',observed['statuses'].get(key,'observed')))
+        item=summarize(grouped[key],observed['complete'] and not unattributed)
+        turns.append({**view(item,key,'第 '+str(index)+' 轮',observed['statuses'].get(key,'observed')),
+                      'performance':timings.get(key)})
     total=view(summarize(records,observed['complete']),'total','对话累计')
     warnings=list(observed['issues'])
     if unattributed:warnings.append('部分子代理用量缺少有效轮次归属，已计入对话累计，未分摊到具体轮次。')

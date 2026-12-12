@@ -1,7 +1,8 @@
 # Third-party notices
 
 Gauge (formerly TokenLens) bundles the MCP SDK, MCP Apps extensions, their JavaScript dependencies,
-Node.js, Python and PyInstaller runtime components. The Mac release includes their
+Node.js, Python, PyInstaller runtime components and backports.zstd with Zstandard
+for reading compressed Codex rollouts. The Mac release includes their
 full license texts in `THIRD-PARTY-NOTICES.txt` and `plugin/runtime/darwin-arm64/`.
 
 ## CodexBar

@@ -2,6 +2,7 @@ import json
 import pathlib
 import sys
 import tempfile
+import time
 import unittest
 import sqlite3
 sys.path.insert(0,str(pathlib.Path(__file__).resolve().parents[1]/'plugin/scripts'))
@@ -93,5 +94,46 @@ class LiveTests(unittest.TestCase):
     def test_ambiguous_rollouts_are_not_hidden_as_waiting(self):
         self.write(self.folder/'rollout-copy-main.jsonl',row('session_meta',id='main'))
         with self.assertRaisesRegex(ValueError,'多个'):self.get()
+
+    def test_turn_performance_updates_from_live_signal_to_native_timing(self):
+        def at(ms,event,**payload):
+            return {**row('event_msg',type=event,turn_id='new-turn',**payload),'timestamp':ms}
+        def segment(item,start,stop,count,thread='main',kind='AgentMessage'):
+            return at(stop,'item_completed',thread_id=thread,item={'type':kind,'id':item},
+                      started_at_ms=start,completed_at_ms=stop,content_token_count=count)
+        start=(int(time.time())-10)*1000
+        self.write(self.path,at(start,'task_started'))
+        self.assertIsNone(self.get()['turns'][-1]['performance']['firstTokenMs'])
+        with sqlite3.connect(self.home/'logs_2.sqlite') as db:
+            db.execute('CREATE TABLE logs(ts INTEGER, ts_nanos INTEGER, target TEXT, level TEXT, thread_id TEXT, feedback_log_body TEXT)')
+            for ms,tid,sid in [(100,'different-turn','main'),(200,'new-turn','child'),(600,'new-turn','main')]:
+                body='try_run_sampling_request{turn_id='+tid+' model=test}: Output item item_type="message"'
+                db.execute('INSERT INTO logs VALUES (?,?,?,?,?,?)',
+                           (start//1000,ms*1000000,'codex_core::stream_events_utils','DEBUG',sid,body))
+        active=self.get()['turns'][-1]['performance']
+        self.assertEqual((active['firstTokenMs'],active['firstTokenSource'],active['tokensPerSecond']),
+                         (600,'output-item',None))
+        a=segment('a',start+600,start+1600,30)
+        self.write(self.path,a,a,segment('b',start+6400,start+6900,45),
+                   segment('reasoning',start+1600,start+6400,300,kind='Reasoning'),
+                   segment('child',start+700,start+1400,300,thread='child'),
+                   segment('bad-duration',start+700,start+700,300),
+                   at(start+7000,'task_complete',time_to_first_token_ms=480,duration_ms=7000))
+        completed=self.get()['turns'][-1]
+        self.assertEqual(completed['status'],'completed')
+        self.assertEqual(completed['performance'],{'firstTokenMs':480,'firstTokenSource':'codex',
+                         'textPartial':False,'textSegments':2,'tokensPerSecond':50.0})
+        self.assertIsNone(self.get()['turns'][0]['performance'])
+
+    def test_later_request_cannot_supply_first_output(self):
+        start=(int(time.time())-10)*1000
+        self.write(self.path,{**row('event_msg',type='task_started',turn_id='turn'),'timestamp':start},
+                   {**native(),'timestamp':start+500})
+        with sqlite3.connect(self.home/'logs_2.sqlite') as db:
+            db.execute('CREATE TABLE logs(ts INTEGER, ts_nanos INTEGER, target TEXT, level TEXT, thread_id TEXT, feedback_log_body TEXT)')
+            db.execute('INSERT INTO logs VALUES (?,?,?,?,?,?)',
+                       (start//1000,600000000,'codex_core::stream_events_utils','DEBUG','main',
+                        'try_run_sampling_request{turn_id=turn model=test}: Output item item_type="message"'))
+        self.assertIsNone(self.get()['turns'][0]['performance']['firstTokenMs'])
 
 if __name__=='__main__':unittest.main()

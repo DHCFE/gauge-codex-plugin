@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "verified_at": "2026-10-29",
-  "service_tiers_verified_at": "2026-11-11",
+  "verified_at": "2026-12-11",
+  "service_tiers_verified_at": "2026-12-11",
   "currency": "USD",
   "unit": "per 1 million tokens",
   "sources": [
@@ -11,21 +11,31 @@
     "https://developers.openai.com/api/docs/guides/prompt-caching",
     "https://developers.openai.com/api/docs/models/gpt-5.6-sol",
     "https://developers.openai.com/api/docs/models/gpt-6.1-sol",
-    "https://developers.openai.com/api/docs/models/gpt-6.1-terra"
+    "https://developers.openai.com/api/docs/models/gpt-6.1-terra",
+    "https://developers.openai.com/api/docs/models/gpt-6.2-sol",
+    "https://developers.openai.com/api/docs/models/gpt-6.2-astra",
+    "https://developers.openai.com/api/docs/models/gpt-6.3-astra",
+    "https://developers.openai.com/api/docs/models/gpt-5.3-codex",
+    "https://developers.openai.com/api/docs/models/gpt-5.2-codex"
   ],
   "aliases": {
     "gpt-5.6": "gpt-5.6-sol"
   },
   "notes": [
-    "The panel uses the recorded service tier for API-equivalent costs.",
+    "Request telemetry takes precedence over diagnostics. Fallback estimates are labeled.",
     "Cache reads and writes are disjoint subsets of input; reasoning is included in output.",
     "Long context means more than 272000 input tokens in one request, not in a whole turn.",
     "No fuzzy alias or dated-snapshot matching. Unknown models remain unpriced.",
-    "GPT-5.6 Sol promotional prices are documented at least through 2026-11-21."
+    "Standard API equivalents use the current published table for all observed requests, including GPT-5.6 Sol. This is not a reconstruction of historical invoices.",
+    "GPT-6.2 Sol/Astra Ultrafast uses 3x Standard before 2027-03-01T08:00:00Z and 6x thereafter; request timestamps determine historical prices. Flex is not listed for these models.",
+    "GPT-6.3 Astra supports Standard, Fast and Batch. No Ultrafast or Flex rate is published.",
+    "Cache writes use the 30-minute rate by default. Explicit 12-hour writes use twice this rate."
   ],
   "models": {
     "gpt-6-astra": {
-      "standard_multipliers": {"ultrafast": "6"},
+      "standard_multipliers": {
+        "ultrafast": "6"
+      },
       "cache_write": true,
       "long_context_threshold": 272000,
       "tiers": {
@@ -150,7 +160,11 @@
       }
     },
     "gpt-6-luna": {
-      "standard_multipliers": {"fast": "2", "flex": "0.5", "batch": "0.5"},
+      "standard_multipliers": {
+        "fast": "2",
+        "flex": "0.5",
+        "batch": "0.5"
+      },
       "cache_write": true,
       "long_context_threshold": 272000,
       "tiers": {
@@ -173,61 +187,24 @@
     "gpt-5.6-sol": {
       "cache_write": true,
       "long_context_threshold": 272000,
+      "standard_multipliers": {
+        "fast": "2",
+        "batch": "0.5",
+        "flex": "0.5"
+      },
       "tiers": {
         "standard": {
           "short": {
-            "input": "4.00",
-            "cached_input": "0.40",
-            "cache_write": "5.00",
-            "output": "20.00"
+            "input": "5",
+            "cached_input": "0.50",
+            "cache_write": "6.25",
+            "output": "30"
           },
           "long": {
-            "input": "8.00",
-            "cached_input": "0.80",
-            "cache_write": "10.00",
-            "output": "30.00"
-          }
-        },
-        "batch": {
-          "short": {
-            "input": "2.00",
-            "cached_input": "0.20",
-            "cache_write": "2.50",
-            "output": "10.00"
-          },
-          "long": {
-            "input": "4.00",
-            "cached_input": "0.40",
-            "cache_write": "5.00",
-            "output": "15.00"
-          }
-        },
-        "flex": {
-          "short": {
-            "input": "2.00",
-            "cached_input": "0.20",
-            "cache_write": "2.50",
-            "output": "10.00"
-          },
-          "long": {
-            "input": "4.00",
-            "cached_input": "0.40",
-            "cache_write": "5.00",
-            "output": "15.00"
-          }
-        },
-        "fast": {
-          "short": {
-            "input": "8.00",
-            "cached_input": "0.80",
-            "cache_write": "10.00",
-            "output": "40.00"
-          },
-          "long": {
-            "input": "16.00",
-            "cached_input": "1.60",
-            "cache_write": "20.00",
-            "output": "60.00"
+            "input": "10",
+            "cached_input": "1",
+            "cache_write": "12.50",
+            "output": "45"
           }
         }
       }
@@ -613,7 +590,12 @@
       }
     },
     "gpt-6.1-sol": {
-      "standard_multipliers": {"fast": "2", "ultrafast": "6", "flex": "0.5", "batch": "0.5"},
+      "standard_multipliers": {
+        "fast": "2",
+        "ultrafast": "6",
+        "flex": "0.5",
+        "batch": "0.5"
+      },
       "cache_write": true,
       "long_context_threshold": 272000,
       "tiers": {
@@ -694,6 +676,129 @@
           }
         }
       }
+    },
+    "gpt-6.2-sol": {
+      "cache_write": true,
+      "long_context_threshold": 272000,
+      "standard_multipliers": {
+        "fast": "2",
+        "batch": "0.5",
+        "ultrafast": "6"
+      },
+      "multiplier_promotions": {
+        "ultrafast": {
+          "before": "2027-03-01T08:00:00Z",
+          "factor": "3"
+        }
+      },
+      "tiers": {
+        "standard": {
+          "short": {
+            "input": "2",
+            "cached_input": "0.10",
+            "cache_write": "2.50",
+            "output": "10"
+          },
+          "long": {
+            "input": "4",
+            "cached_input": "0.20",
+            "cache_write": "5.00",
+            "output": "15.0"
+          }
+        }
+      }
+    },
+    "gpt-6.2-astra": {
+      "cache_write": true,
+      "long_context_threshold": 272000,
+      "standard_multipliers": {
+        "fast": "2",
+        "batch": "0.5",
+        "ultrafast": "6"
+      },
+      "multiplier_promotions": {
+        "ultrafast": {
+          "before": "2027-03-01T08:00:00Z",
+          "factor": "3"
+        }
+      },
+      "tiers": {
+        "standard": {
+          "short": {
+            "input": "8",
+            "cached_input": "0.40",
+            "cache_write": "10",
+            "output": "40"
+          },
+          "long": {
+            "input": "16",
+            "cached_input": "0.80",
+            "cache_write": "20",
+            "output": "60.0"
+          }
+        }
+      }
+    },
+    "gpt-6.3-astra": {
+      "cache_write": true,
+      "long_context_threshold": 272000,
+      "standard_multipliers": {
+        "fast": "2",
+        "batch": "0.5"
+      },
+      "tiers": {
+        "standard": {
+          "short": {
+            "input": "8",
+            "cached_input": "0.40",
+            "cache_write": "10",
+            "output": "40"
+          },
+          "long": {
+            "input": "16",
+            "cached_input": "0.80",
+            "cache_write": "20",
+            "output": "60"
+          }
+        }
+      }
+    },
+    "gpt-5.2-codex": {
+      "cache_write": false,
+      "tiers": {
+        "standard": {
+          "short": {
+            "input": "1.75",
+            "cached_input": "0.175",
+            "cache_write": null,
+            "output": "14"
+          }
+        }
+      }
+    },
+    "gpt-5.3-codex": {
+      "cache_write": false,
+      "tiers": {
+        "standard": {
+          "short": {
+            "input": "1.75",
+            "cached_input": "0.175",
+            "cache_write": null,
+            "output": "14"
+          }
+        }
+      },
+      "standard_multipliers": {
+        "fast": "2"
+      }
     }
+  },
+  "model_verified_at": {
+    "gpt-6.2-sol": "2026-11-17",
+    "gpt-6.2-astra": "2026-11-17",
+    "gpt-6.3-astra": "2026-12-11",
+    "gpt-5.6-sol": "2026-12-11",
+    "gpt-5.3-codex": "2026-12-11",
+    "gpt-5.2-codex": "2026-12-11"
   }
 }

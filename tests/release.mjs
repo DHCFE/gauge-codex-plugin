@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { zstdCompressSync } from 'node:zlib';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { execFileSync } from 'node:child_process';
@@ -31,6 +32,36 @@ try {
   assert.equal(list().installed[0].version,version);
   assert.ok(existsSync(installed));
   const config=JSON.parse(readFileSync(join(installed,'.mcp.json'))).mcpServers.tokenlens;
+  // New models must be priced by the distributed engine with system-only PATH.
+  const modelHome=join(base,'new-model-records'),modelFolder=join(modelHome,'sessions/2026/11/17');
+  mkdirSync(modelFolder,{recursive:true});
+  const engine=join(installed,'runtime/darwin-arm64/usage-engine/tokenlens-usage');
+  for(const [model,amount] of [['gpt-6.2-sol',.0042],['gpt-6.2-astra',.0168],['gpt-6.3-astra',.0168]]) {
+    const values={input_tokens:1000,cached_input_tokens:0,cache_write_input_tokens:0,output_tokens:10,reasoning_output_tokens:0,total_tokens:1010};
+    const modelRows=[{type:'session_meta',payload:{id:model,model_provider:'openai'}},
+      {type:'turn_context',payload:{turn_id:'turn',model}},
+      {type:'token_usage_record',timestamp:'2026-11-17T20:00:00Z',payload:{thread_id:model,turn_id:'turn',response_id:'r',service_tier:'priority',usage:values,turn_token_usage:values,thread_token_usage:values}}];
+    const log=Buffer.from(modelRows.map(JSON.stringify).join('\n')+'\n');
+    const target=join(modelFolder,'rollout-test-'+model+'.jsonl');
+    if(model==='gpt-6.3-astra'){
+      writeFileSync(target+'.zst',Buffer.concat([zstdCompressSync(log.subarray(0,230)),zstdCompressSync(log.subarray(230))]));
+    }else writeFileSync(target,log);
+    const result=JSON.parse(run(engine,[],{input:JSON.stringify({operation:'thread',thread_id:model}),
+      env:{...env,CODEX_HOME:modelHome,TOKENLENS_DATA:join(modelHome,'data'),TOKENLENS_ROOT:installed}}));
+    assert.equal(result.total.costComplete,true);
+    assert.equal(result.total.amount,amount);
+  }
+  const threadId='00000000-0000-4000-8000-000000000001';
+  const counters={inputTokens:1000,cachedInputTokens:300,cacheWriteInputTokens:40,
+    outputTokens:100,reasoningOutputTokens:50,totalTokens:1100};
+  const event={threadId,turnId:'00000000-0000-4000-8000-000000000002',
+    last:counters,total:counters,model:'gpt-6.3-astra',tier:'fast',at:1796016060000};
+  const cloud=events=>JSON.parse(run(engine,[],{input:JSON.stringify({operation:'cloud',
+    request:{ledgerKey:'a'.repeat(64),threadId,events}}),
+    env:{...env,CODEX_HOME:modelHome,TOKENLENS_DATA:join(modelHome,'data'),TOKENLENS_ROOT:installed}}));
+  assert.equal(cloud([event,event]).accepted,1);
+  assert.equal(cloud([]).turns[event.turnId].amount,0.0196);
+  console.log('PASS: frozen GPT-6.3 Fast, split Zstandard frames, Cloud duplicate suppression and readback');
   assert.equal(config.command,'/bin/sh');
   assert.deepEqual(config.args,['./bin/launch.sh']);
   assert.equal(config.cwd,'.');
@@ -45,6 +76,9 @@ try {
       {type:'event_msg',payload:{type:'task_started',turn_id:'turn'}},
       {type:'turn_context',payload:{turn_id:'turn',model:'gpt-6.1-sol'}},
       {type:'token_usage_record',payload:{thread_id:id,turn_id:'turn',response_id:'response-'+id,service_tier:'default',usage,turn_token_usage:usage,thread_token_usage:usage}}];
+    if(id==='chat-a')rows.push(
+      {type:'event_msg',payload:{type:'item_completed',thread_id:id,turn_id:'turn',item:{type:'AgentMessage',id:'output'},content_token_count:96,started_at_ms:2400,completed_at_ms:4400}},
+      {type:'event_msg',payload:{type:'task_complete',turn_id:'turn',duration_ms:4400,time_to_first_token_ms:2400}});
     writeFileSync(join(sessionDir,`rollout-test-${id}.jsonl`),rows.map(JSON.stringify).join('\n')+'\n');
   }
   async function verifyInstalled() {
@@ -52,6 +86,13 @@ try {
     await client.connect(new StdioClientTransport({command:config.command,args:config.args,cwd:installed,env}));
     const catalog=await client.listTools();
     assert.deepEqual(catalog.tools[1]._meta.ui.visibility,['app']);
+    for(const name of ['get_cloud_recording','set_cloud_recording']){
+      const tool=catalog.tools.find(t=>t.name===name);
+      assert.deepEqual(tool._meta.ui.visibility,['app']);
+      assert.equal(tool.annotations.readOnlyHint,name==='get_cloud_recording');
+    }
+    const cloudState=await client.callTool({name:'get_cloud_recording',arguments:{status_only:true}});
+    assert.equal(cloudState._meta.cloudRecording.enabled,false);
     assert.deepEqual(catalog.tools[0]._meta['openai/ui'].entrypoints,[{type:'global'},{type:'thread'}]);
     const a=await client.callTool({name:'open_tokenlens',arguments:{},_meta:{'openai/threadId':'chat-a'}});
     assert.equal(a.structuredContent.panelReady,true);
@@ -59,6 +100,8 @@ try {
     const firstUsage=await client.callTool({name:'get_usage',arguments:{thread_id:'chat-a'}});
     assert.equal(firstUsage._meta.usage.threadId,'chat-a');assert.equal(firstUsage._meta.usage.total.totalTokens,1100);
     assert.deepEqual([firstUsage._meta.usage.total.input,firstUsage._meta.usage.total.cached,firstUsage._meta.usage.total.output],[600,400,100]);
+    assert.equal(firstUsage._meta.usage.turns[0].performance.tokensPerSecond,48);
+    assert.equal(firstUsage._meta.usage.turns[0].performance.firstTokenMs,2400);
     const global=await client.callTool({name:'open_tokenlens',arguments:{}});
     assert.equal(global.isError,undefined);assert.equal(global.structuredContent.panelReady,true);
     const newborn=await client.callTool({name:'open_tokenlens',arguments:{},_meta:{'openai/threadId':'new-chat'}});
@@ -164,6 +207,18 @@ try {
   assert.ok(existsSync(sessionDir));
   console.log('PASS: local source migration installs one Gauge plugin, preserves sessions and rejects shared catalogs');
 
+  // A user can move an unrelated local marketplace. Global enumeration
+  // then fails on the desktop CLI, but the Gauge-scoped commands still work.
+  const neighbor=join(base,'Unrelated marketplace'), moved=neighbor+' moved';
+  mkdirSync(join(neighbor,'.agents/plugins'),{recursive:true});
+  mkdirSync(join(neighbor,'plugin/.codex-plugin'),{recursive:true});
+  writeFileSync(join(neighbor,'plugin/.codex-plugin/plugin.json'),
+    JSON.stringify({name:'other-fixture',version:'1.0.0',description:'isolated fixture'}));
+  writeFileSync(join(neighbor,'.agents/plugins/marketplace.json'),JSON.stringify({
+    name:'unrelated-marketplace',plugins:[{name:'other-fixture',source:{source:'local',path:'./plugin'}}]}));
+  run(cli,['plugin','marketplace','add',neighbor]);
+  run('/bin/mv',[neighbor,moved]);
+
   // Upgrade from an older installed version, then refresh the same version.
   const oldManifest=join(target,'plugin/.codex-plugin/plugin.json');
   const old=JSON.parse(readFileSync(oldManifest));old.version='0.2.1';writeFileSync(oldManifest,JSON.stringify(old));
@@ -176,6 +231,10 @@ try {
   assert.equal(readFileSync(join(installed,'assets/tokenlens.html'),'utf8'),readFileSync(join(stage,'plugin/assets/tokenlens.html'),'utf8'));
   assert.equal(list().installed.length,1);
   console.log('PASS: update from 0.2.1 and reinstall same version refresh the installed copy without duplicate plugins');
+  run('/bin/mv',[moved,neighbor]);
+  assert.ok(JSON.parse(run(cli,['plugin','marketplace','list','--json'])).marketplaces.some(
+    row=>row.name==='unrelated-marketplace'&&row.root===realpathSync(neighbor)));
+  console.log('PASS: updating with another missing marketplace leaves its registration untouched');
 
   // Corruption must fail before replacing the existing installed files.
   const payload=join(stage,'plugin/assets/tokenlens.html'), original=readFileSync(payload);

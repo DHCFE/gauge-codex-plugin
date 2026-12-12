@@ -12,6 +12,9 @@ export default async function check(page) {
   assert(await page.locator('#overviewView').isVisible(),'Keyboard navigates within conversation views');
   await page.locator('#accountTab').click();
   await page.locator('#accountRows tr').first().waitFor();
+  await page.locator('#officialLifetimeTokens').filter({hasText:'80,000,000'}).waitFor();
+  assert(await page.locator('#officialLatestTokens').textContent()==='0','Official observed zero remains visible');
+  assert(await page.locator('#officialThreadUsage').isHidden(),'Thread billing stays in the conversation view');
   assert(await page.locator('#accountRows tr').count()===24,'All discovered conversations');
   assert(await page.locator('#weeklyUsed').textContent()==='25.0%','Official weekly percent');
   assert(await page.locator('#weeklyCapacity').textContent()==='$400.00','Backend weekly capacity');
@@ -52,7 +55,9 @@ export default async function check(page) {
   assert((await page.locator('#tokenSources').textContent()).includes('缓存写入'),'Cost sources');
   assert((await page.locator('#agentSources').textContent()).includes('子代理'),'Agent cost source');
   assert(await page.locator('#dayChart .day-column').count()===3,'Daily chart');
+  await page.evaluate(()=>window.slowExport=true);
   const downloadPromise=page.waitForEvent('download');await page.locator('#accountExport').click();const download=await downloadPromise;assert(download.suggestedFilename()==='synthetic.csv','Export');
+  assert(await page.evaluate(()=>window.calls.some(c=>c.name==='export_account_usage'&&c.arguments.cursor==='continue-export')),'Slow export must resume with the one-use cursor');
   assert(await page.evaluate(()=>window.sentMessages.length===0&&!window.calls.some(x=>x.name==='get_budget_context'||x.name==='set_conversation_budget')),'Account use must never send budget/model messages');
   await page.locator('#accountFilters > summary').click();
   await page.screenshot({path:(process.env.TOKENLENS_UI_ARTIFACT_DIR||'output/playwright')+'/account-light.png',fullPage:true});

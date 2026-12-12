@@ -16,14 +16,17 @@ NEARBY_MS = 2 * 60 * 60 * 1000
 
 
 def normalize(value):
-    return ALIASES.get(value) if isinstance(value, str) else None
+    return ALIASES.get(value.strip().lower()) if isinstance(value, str) else None
 
 
 def request_tier(payload):
     for key in ('actual_service_tier', 'response_service_tier', 'service_tier'):
-        tier = normalize(payload.get(key))
+        value = payload.get(key)
+        tier = normalize(value)
         if tier:
             return tier
+        if value not in (None, '', 'auto'):
+            return 'unsupported'
     return None
 
 
@@ -94,10 +97,10 @@ def apply(records, home, data):
         if not tier:
             tier = settings.get((rec['threadId'], rec['turnId'], rec['model']))
             source = 'turn-diagnostics' if tier else None
-        rec['serviceTier'] = normalize(tier)
+        rec['serviceTier'] = 'unsupported' if tier == 'unsupported' else normalize(tier)
         rec['serviceTierSource'] = 'conflict' if tier == 'conflict' else source
         at = rec.get('timestamp')
-        if rec['serviceTier'] and at is not None and rec['ownership'] == 'owned' and not rec.get('conflict'):
+        if normalize(rec['serviceTier']) and at is not None and rec['ownership'] == 'owned' and not rec.get('conflict'):
             anchors[key(rec)].append((at, rec['serviceTier']))
     for sequence in anchors.values():
         sequence.sort()

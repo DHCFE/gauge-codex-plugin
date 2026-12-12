@@ -1,3 +1,4 @@
+import manifest from "./plugin/.codex-plugin/plugin.json" with { type: "json" };
 import assert from 'node:assert/strict';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
@@ -22,10 +23,21 @@ assert.equal(resolveThread('chosen',{'thread_id':'other'}).id,'chosen');
 assert.equal(resolveThread(undefined,{'x-codex-turn-metadata':JSON.stringify({thread_id:'chat-b'})}).id,'chat-b');
 async function check(client) {
   const catalog=await client.listTools();
-  assert.deepEqual(catalog.tools.map(t=>t.name),['open_tokenlens','get_usage','get_account_usage','get_account_quota','get_conversation_budget','set_conversation_budget','get_budget_context','get_budget_overview','export_account_usage','get_update_status','install_update']);
+  assert.deepEqual(catalog.tools.map(t=>t.name),['open_tokenlens','get_usage','open_gauge_cloud','list_cloud_threads','get_cloud_turn_costs','get_cloud_recording','open_cloud_side','set_cloud_recording','get_official_usage','get_turn_search','get_account_usage','get_account_quota','get_conversation_budget','set_conversation_budget','get_budget_context','get_budget_overview','export_account_usage','get_update_status','install_update']);
   assert.deepEqual(catalog.tools.at(-1)._meta.ui.visibility,['app']);
+  for (const name of ['get_cloud_recording', 'set_cloud_recording']) {
+    const tool=catalog.tools.find(t=>t.name===name);
+    assert.deepEqual(tool._meta.ui.visibility,['app']);
+    assert.equal(tool.annotations.readOnlyHint,name==='get_cloud_recording');
+  }
+  const meter=await client.callTool({name:'get_cloud_recording',arguments:{status_only:true}});
+  assert.equal(meter._meta.cloudRecording.enabled,false);
+  assert.equal(meter.structuredContent,undefined);
+  const globalPanel=await client.callTool({name:'open_gauge_cloud',arguments:{},_meta:{'openai/threadId':'foreign'}});
+  assert.deepEqual(globalPanel.structuredContent,{panelReady:true,cloud:true,threadId:null});
+  assert.deepEqual(catalog.tools.find(t=>t.name==='open_gauge_cloud')._meta['openai/ui'].entrypoints,[{type:'global'}]);
   const open=catalog.tools[0];
-  assert.equal(open._meta.ui.resourceUri,'ui://tokenlens/live-v3-0.5.10.html');
+  assert.equal(open._meta.ui.resourceUri,'ui://tokenlens/live-v3-'+manifest.version+'.html');
   assert.deepEqual(open._meta['openai/ui'].entrypoints,[{type:'global'},{type:'thread'}]);
   const empty=await client.callTool({name:'open_tokenlens',arguments:{}});
   assert.equal(empty.structuredContent.panelReady,true);
